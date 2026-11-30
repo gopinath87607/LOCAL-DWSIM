@@ -142,18 +142,43 @@ Friend Module ReportExportHelper
         Dim baseDir As String = Path.GetDirectoryName(
             Reflection.Assembly.GetExecutingAssembly().Location)
 
-        ' the binary is named dwsim-assistant.exe on Windows and dwsim-assistant elsewhere; the
-        ' packaged layout puts it in AIAssistantFiles beside the extension, the flat candidates cover
-        ' a development tree
+        ' The server is either the packaged assistant (dwsim-assistant.exe on Windows,
+        ' dwsim-assistant elsewhere), or this repository's open DWSIM.Assistant, which speaks the
+        ' same local protocol. DWSIM_ASSISTANT_SERVER overrides both.
         Dim exeName As String = If(RuntimeInformation.IsOSPlatform(OSPlatform.Windows),
                                    "dwsim-assistant.exe", "dwsim-assistant")
+        Dim openName As String = If(RuntimeInformation.IsOSPlatform(OSPlatform.Windows),
+                                    "DWSIM.Assistant.exe", "DWSIM.Assistant")
 
-        Dim candidates As String() = {
+        Dim candidates As New List(Of String)
+        Dim overridePath As String = Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_SERVER")
+        If Not String.IsNullOrWhiteSpace(overridePath) Then candidates.Add(overridePath)
+
+        Dim parentDir As String = Path.GetDirectoryName(baseDir)
+        candidates.AddRange({
             Path.Combine(baseDir, "AIAssistantFiles", exeName),
             Path.Combine(baseDir, exeName),
-            Path.Combine(Path.GetDirectoryName(baseDir), "AIAssistantFiles", exeName),
-            Path.Combine(Path.GetDirectoryName(baseDir), exeName)
-        }
+            Path.Combine(parentDir, "AIAssistantFiles", exeName),
+            Path.Combine(parentDir, exeName),
+            Path.Combine(baseDir, "AIAssistantFiles", openName),
+            Path.Combine(baseDir, openName),
+            Path.Combine(parentDir, "AIAssistantFiles", openName),
+            Path.Combine(parentDir, openName)
+        })
+
+        ' a development checkout: tools/DWSIM.Assistant/bin/<configuration>/net11.0/DWSIM.Assistant
+        Dim probe As String = baseDir
+        While Not String.IsNullOrWhiteSpace(probe)
+            If File.Exists(Path.Combine(probe, "DWSIM.slnx")) Then
+                For Each buildConfig In {"Release", "Debug"}
+                    candidates.Add(Path.Combine(probe, "tools", "DWSIM.Assistant", "bin",
+                                                buildConfig, "net11.0", openName))
+                Next
+                Exit While
+            End If
+            probe = Path.GetDirectoryName(probe)
+        End While
+
         Dim exePath As String = candidates.FirstOrDefault(Function(p) File.Exists(p))
         If exePath Is Nothing Then Return False
 

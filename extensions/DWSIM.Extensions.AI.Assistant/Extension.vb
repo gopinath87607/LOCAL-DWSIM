@@ -81,6 +81,8 @@ Public Class AIAssistantExtender
     Implements IExtender, IExtender3, IExtender4, IExtender6
 
     Private Flowsheet As IFlowsheet
+    Private _gui As Object
+    Private _autoOpened As Boolean = False
 
     Sub New()
 
@@ -136,14 +138,62 @@ Public Class AIAssistantExtender
     ''' <summary>Called by the cross-platform host; starts the server warming up in the background.</summary>
     Public Sub SetFlowsheetGUI(FlowsheetGUI As Object) Implements IExtender6.SetFlowsheetGUI
 
+        _gui = FlowsheetGUI
+
         ' the assistant server takes seconds to answer the first time; start it now so it is ready
         ReportExportHelper.WarmUp()
+        MaybeAutoOpen()
 
     End Sub
 
     Public Sub SetFlowsheet(form As IFlowsheet) Implements IExtender.SetFlowsheet
 
         Flowsheet = form
+        MaybeAutoOpen()
+
+    End Sub
+
+    ''' <summary>
+    ''' Opens the assistant side panel once, as soon as the first flowsheet is shown, so the chat is
+    ''' part of the workspace instead of something the user has to find in a menu. Set
+    ''' DWSIM_ASSISTANT_AUTOOPEN=0 to keep it closed.
+    ''' </summary>
+    Private Sub MaybeAutoOpen()
+
+        If _autoOpened Then Return
+
+        Dim autoOpen As String = Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_AUTOOPEN")
+        If String.Equals(autoOpen, "0", StringComparison.OrdinalIgnoreCase) Then Return
+        _autoOpened = True
+
+        Task.Run(Sub()
+                     Try
+                         ' SetFlowsheet can run before the host has put a document in the view, so
+                         ' wait for the view's flowsheet instead of trusting that single call.
+                         Dim deadline = DateTime.UtcNow.AddSeconds(30)
+                         Dim fs As IFlowsheet = Flowsheet
+                         While fs Is Nothing AndAlso DateTime.UtcNow < deadline
+                             If _gui IsNot Nothing Then
+                                 Try
+                                     Dim propertyInfo = _gui.GetType().GetProperty("FlowsheetObject")
+                                     If propertyInfo IsNot Nothing Then
+                                         fs = TryCast(propertyInfo.GetValue(_gui), IFlowsheet)
+                                     End If
+                                 Catch
+                                 End Try
+                             End If
+                             If fs Is Nothing Then Threading.Thread.Sleep(250)
+                         End While
+
+                         If fs Is Nothing Then Return
+                         Flowsheet = fs
+
+                         ' let the document, the dock and the palette finish their first layout
+                         Threading.Thread.Sleep(1500)
+                         Run()
+                     Catch
+                     End Try
+                 End Sub)
 
     End Sub
 

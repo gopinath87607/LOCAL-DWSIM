@@ -4262,6 +4262,8 @@ public partial class FlowsheetView : UserControl
 
     private void LoadFlowsheetExtensions()
     {
+        ScheduleAssistantAutoOpen();
+
         if (_flowsheet == null) return;
 
         ExtensionButtons.Clear();
@@ -4384,6 +4386,59 @@ public partial class FlowsheetView : UserControl
         mform.RefreshExtensionButtons(this);
     }
 
+    private bool _assistantAutoOpenScheduled;
+    private int _assistantAutoOpenTicks;
+
+    /// <summary>
+    /// Opens the assistant once the view has a document and the extension is loaded. A timer is
+    /// used because the two arrive in either order depending on how the document was opened.
+    /// </summary>
+    private void ScheduleAssistantAutoOpen()
+    {
+        if (_assistantAutoOpenScheduled) return;
+        var setting = Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_AUTOOPEN");
+        if (string.Equals(setting, "0", StringComparison.OrdinalIgnoreCase)) return;
+        _assistantAutoOpenScheduled = true;
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        timer.Tick += (_, _) =>
+        {
+            _assistantAutoOpenTicks++;
+            if (_assistantAutoOpenTicks > 100) { timer.Stop(); return; }
+            if (_flowsheet == null) return;
+
+            var extension = FindAssistantExtender();
+            if (extension == null) return;
+            timer.Stop();
+
+            try
+            {
+                if (extension is DWSIM.Interfaces.IExtender6 ext6) ext6.SetFlowsheetGUI(this);
+                extension.SetFlowsheet(_flowsheet);
+                extension.Run();
+            }
+            catch (Exception ex)
+            {
+                AppendLog("Assistant auto-open failed: " + ex.Message);
+            }
+        };
+        timer.Start();
+    }
+
+    private DWSIM.Interfaces.IExtender? FindAssistantExtender()
+    {
+        var mform = FindMainWindow();
+        if (mform == null) return null;
+
+        foreach (var collection in mform.Extenders)
+            foreach (var item in collection.Collection)
+                if (item is DWSIM.Interfaces.IExtender ext &&
+                    string.Equals(ext.DisplayText, "DWSIM Assistant", StringComparison.OrdinalIgnoreCase))
+                    return ext;
+
+        return null;
+    }
+
     /// <summary>
     /// Shows a page served on the machine itself on a panel docked to the right of the flowsheet,
     /// where the Windows interface docks the assistant.
@@ -4391,6 +4446,29 @@ public partial class FlowsheetView : UserControl
     public void ShowWebPanel(string title, string url)
     {
         if (_dockFactory == null) return;
+
+        // The DWSIM assistant is a native Avalonia panel, so it needs no WebKitGTK at all.
+        if (IsAssistantPanel(url))
+        {
+            if (_dockFactory.WebTool?.Content is AssistantChatPanel)
+            {
+                _dockFactory.WebTool.Title = title;
+                _dockFactory.ShowWebTool();
+                return;
+            }
+
+            try
+            {
+                _dockFactory.OpenWebTool(title, new Uri(url));
+                _dockControl?.InvalidateMeasure();
+                _dockControl?.InvalidateArrange();
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"Could not open '{title}': {ex.Message}");
+            }
+            return;
+        }
 
         // The macOS WebView binding (Avalonia.WebView.MacCatalyst over ObjCRuntime) aborts the
         // process under .NET 8+: AppKit registration reflects for GetFunctionPointerForDelegateInternal,
@@ -4436,6 +4514,14 @@ public partial class FlowsheetView : UserControl
     }
 
     private static bool? _linuxEmbeddedBrowser;
+
+    /// <summary>True when the URL is the local open assistant server on port 5834.</summary>
+    private static bool IsAssistantPanel(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+               uri.Port == 5834 &&
+               (uri.Host == "localhost" || uri.Host == "127.0.0.1" || uri.Host == "::1");
+    }
 
     /// <summary>True when the GTK 3 and WebKitGTK 4.0 libraries the Linux web view binds to load.</summary>
     private static bool LinuxEmbeddedBrowserAvailable()

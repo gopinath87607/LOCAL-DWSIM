@@ -298,6 +298,13 @@ public sealed class FlowsheetDockFactory : Factory
     /// </remarks>
     public void OpenWebTool(string title, Uri url)
     {
+        var assistantToken = AssistantPanelToken(url);
+        if (assistantToken != null)
+        {
+            OpenAssistantTool(title, url, assistantToken);
+            return;
+        }
+
         var host = new Decorator();
         var attached = false;
         var browserFallback = false;
@@ -359,6 +366,92 @@ public sealed class FlowsheetDockFactory : Factory
         right.ActiveDockable = WebTool;
     }
 
+    /// <summary>True when the URL is the local DWSIM Assistant server; returns its token (or "").</summary>
+    private static string AssistantPanelToken(Uri url)
+    {
+        if (url.Port != 5834) return null;
+        if (!(url.Host == "localhost" || url.Host == "127.0.0.1" || url.Host == "::1")) return null;
+
+        var token = "";
+        foreach (var pair in url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length == 2 && parts[0] == "token")
+                token = Uri.UnescapeDataString(parts[1]);
+        }
+        return token;
+    }
+
+    /// <summary>Opens the native assistant panel in a dedicated right-hand dock.</summary>
+    private void OpenAssistantTool(string title, Uri url, string token)
+    {
+        var panel = new AssistantChatPanel(url, token);
+
+        if (WebTool != null)
+        {
+            Find(d => d.Id == "RightDock").OfType<ToolDock>().FirstOrDefault()
+                ?.VisibleDockables?.Remove(WebTool);
+            Find(d => d.Id == "AssistantDock").OfType<ToolDock>().FirstOrDefault()
+                ?.VisibleDockables?.Remove(WebTool);
+        }
+
+        WebTool = new Tool
+        {
+            Id = "WebPanel",
+            Title = title,
+            Content = panel,
+            CanClose = true,
+            CanPin = false,
+            CanFloat = false,
+            Proportion = 0.32
+        };
+
+        ContentById["WebPanel"] = panel;
+        ShowAssistantTool();
+    }
+
+    /// <summary>
+    /// Shows the native assistant in its own column, so it is not squeezed into the palette's tab
+    /// and gets roughly a third of the window the way the Windows assistant does.
+    /// </summary>
+    private void ShowAssistantTool()
+    {
+        if (WebTool == null) return;
+
+        var horizontal = Find(d => d.Id == "HorizontalDock").OfType<ProportionalDock>().FirstOrDefault();
+        var dock = Find(d => d.Id == "AssistantDock").OfType<ToolDock>().FirstOrDefault();
+
+        if (horizontal == null)
+        {
+            var right = Find(d => d.Id == "RightDock").OfType<ToolDock>().FirstOrDefault();
+            if (right == null) return;
+            if (right.VisibleDockables?.Contains(WebTool) != true) right.VisibleDockables?.Add(WebTool);
+            right.ActiveDockable = WebTool;
+            return;
+        }
+
+        if (dock == null)
+        {
+            dock = new ToolDock
+            {
+                Id = "AssistantDock",
+                Title = "Assistant",
+                Alignment = Alignment.Right,
+                Proportion = 0.32,
+                VisibleDockables = CreateList<IDockable>(WebTool),
+                ActiveDockable = WebTool
+            };
+            horizontal.VisibleDockables?.Add(new ProportionalDockSplitter());
+            horizontal.VisibleDockables?.Add(dock);
+        }
+        else
+        {
+            if (dock.VisibleDockables?.Contains(WebTool) != true)
+                dock.VisibleDockables?.Add(WebTool);
+            dock.ActiveDockable = WebTool;
+        }
+    }
+
     /// <summary>Brings the watch panel forward, making sure the bottom dock is open.</summary>
     public void ShowWatch()
     {
@@ -375,6 +468,12 @@ public sealed class FlowsheetDockFactory : Factory
     public void ShowWebTool()
     {
         if (WebTool == null) return;
+
+        if (WebTool.Content is AssistantChatPanel)
+        {
+            ShowAssistantTool();
+            return;
+        }
 
         var right = Find(d => d.Id == "RightDock").OfType<ToolDock>().FirstOrDefault();
         if (right == null) return;

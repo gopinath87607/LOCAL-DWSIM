@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The open DWSIM Assistant: a local chat server that speaks the OpenAI and Anthropic
+    protocols, drives the live flowsheet bridge and the MCP tool server, and proxies
+    speech-to-text / text-to-speech to OpenAI-compatible voice endpoints.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>DWSIM.Assistant</RootNamespace>
+    <AssemblyName>DWSIM.Assistant</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Anthropic" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the page must be beside the binary when the launcher starts a published assistant -->
+    <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

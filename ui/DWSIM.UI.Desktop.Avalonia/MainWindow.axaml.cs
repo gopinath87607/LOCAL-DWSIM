@@ -2,6 +2,9 @@
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
@@ -66,9 +69,19 @@ public partial class MainWindow : Window
 
         Closing += OnMainWindowClosing;
         Opened += OnMainWindowOpened;
+        Closed += (_, _) => _startPageBridge?.Dispose();
     }
 
     private bool _previousRunCrashed;
+    private StartPageBridge? _startPageBridge;
+    private AssistantChatPanel? _startAssistantPanel;
+    private readonly string _startPageToken = CreateStartPageToken();
+
+    private static string CreateStartPageToken()
+    {
+        var configured = Environment.GetEnvironmentVariable("DWSIM_START_BRIDGE_TOKEN");
+        return string.IsNullOrWhiteSpace(configured) ? Guid.NewGuid().ToString("N") : configured;
+    }
 
     private static string SessionLockPath =>
         Path.Combine(DWSIM.GlobalSettings.Settings.GetConfigFileDir(), "session.lock");
@@ -87,6 +100,139 @@ public partial class MainWindow : Window
             await new BackupRecoveryWindow(OpenFlowsheetFile).ShowDialog(this);
 
         _ = CheckForUpdatesAsync();
+        StartStartPageAssistant();
+    }
+
+    /// <summary>
+    /// Puts the assistant on the welcome screen as its own tab, and starts the small bridge that
+    /// lets it read the dashboard's recent files and samples, open one, or create a simulation.
+    /// </summary>
+    private void StartStartPageAssistant()
+    {
+        if (_startAssistantPanel != null) return;
+
+        EnsureAssistantServerRunning();
+
+        try
+        {
+            _startPageBridge = new StartPageBridge(
+                5003,
+                _startPageToken,
+                GetStartPageCatalog,
+                OpenStartPageItem,
+                CreateNewFromStartPage);
+            _startPageBridge.Start();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("DWSIM start page bridge: " + ex.Message);
+        }
+
+        _startAssistantPanel = new AssistantChatPanel(
+            new Uri("http://localhost:5834/"),
+            "",
+            "http://127.0.0.1:5003",
+            _startPageToken,
+            startPage: true);
+        StartAssistantHost.Content = _startAssistantPanel;
+    }
+
+    private static void EnsureAssistantServerRunning()
+    {
+        try
+        {
+            using var probe = new TcpClient();
+            probe.Connect(IPAddress.Loopback, 5834);
+            return;
+        }
+        catch
+        {
+            // Not running yet; start the repository's open assistant below.
+        }
+
+        try
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null && !File.Exists(Path.Combine(directory.FullName, "DWSIM.slnx")))
+                directory = directory.Parent;
+            if (directory == null) return;
+
+            var name = OperatingSystem.IsWindows() ? "DWSIM.Assistant.exe" : "DWSIM.Assistant";
+            var path = Path.Combine(directory.FullName, "tools", "DWSIM.Assistant", "bin",
+                "Release", "net11.0", name);
+            if (!File.Exists(path)) return;
+
+            Process.Start(new ProcessStartInfo(path)
+            {
+                WorkingDirectory = Path.GetDirectoryName(path),
+                UseShellExecute = false
+            });
+        }
+        catch
+        {
+            // The panel still works with the MCP tools if the server comes up later.
+        }
+    }
+
+    private object GetStartPageCatalog()
+    {
+        return new
+        {
+            recent = RecentFilesList.Items.OfType<string>()
+                .Select(p => new { name = Path.GetFileNameWithoutExtension(p), path = p })
+                .ToArray(),
+            samples = SamplesList.Items.OfType<SampleItem>()
+                .Select(s => new { name = s.DisplayName, path = s.FilePath })
+                .ToArray(),
+            caseLibrary = CaseLibraryList.Items.OfType<CaseLibraryItem>()
+                .Select(c => new { title = c.Flowsheet.Title })
+                .ToArray(),
+            fossee = FosseeList.Items.OfType<FosseeItem>()
+                .Select(f => new { title = f.Flowsheet.Title })
+                .ToArray()
+        };
+    }
+
+    private string OpenStartPageItem(string kind, string path, string title)
+    {
+        switch ((kind ?? "").Trim().ToLowerInvariant())
+        {
+            case "recent":
+            case "sample":
+                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                    return "That file was not found on disk.";
+                OpenFlowsheetFile(path);
+                return "Opening " + Path.GetFileName(path) + ".";
+
+            case "case":
+            {
+                var item = CaseLibraryList.Items.OfType<CaseLibraryItem>().FirstOrDefault(c =>
+                    string.Equals(c.Flowsheet.Title, title, StringComparison.OrdinalIgnoreCase));
+                if (item == null) return "No case-library entry named '" + title + "'.";
+                CaseLibraryList.SelectedItem = item;
+                OpenCaseLibraryFlowsheet();
+                return "Downloading and opening " + title + ".";
+            }
+
+            case "fossee":
+            {
+                var item = FosseeList.Items.OfType<FosseeItem>().FirstOrDefault(f =>
+                    string.Equals(f.Flowsheet.Title, title, StringComparison.OrdinalIgnoreCase));
+                if (item == null) return "No FOSSEE entry named '" + title + "'.";
+                FosseeList.SelectedItem = item;
+                OpenFosseeFlowsheet();
+                return "Downloading and opening " + title + ".";
+            }
+
+            default:
+                return "Unknown kind '" + kind + "'. Use recent, sample, case or fossee.";
+        }
+    }
+
+    private string CreateNewFromStartPage()
+    {
+        OpenNewFlowsheet();
+        return "Created a new simulation.";
     }
 
     /// <summary>Startup update check: if enabled, ask GitHub whether the running edition has a newer
