@@ -190,7 +190,7 @@ The solver behind the façade now exists in this repository:
 | `engine/DWSIM.Numerics.Ipopt.Core` | Primal-dual interior point for `m = 0`, limited-memory BFGS with history 6, adaptive mu through the LOQO oracle, and an Ipopt-format iteration log |
 | `tools/IpoptKktReplay` | Replays KKT systems captured from a native run, and generates synthetic ones |
 
-Both libraries target `netstandard2.0` as well as `net10.0`, so the .NET Framework build of the
+Both libraries target `netstandard2.0` as well as `net11.0`, so the .NET Framework build of the
 Patreon edition can consume the same assemblies.
 
 `engine/DWSIM.Numerics.Ipopt` now implements the façade over that solver. It maps the five

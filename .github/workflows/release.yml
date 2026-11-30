@@ -11,7 +11,7 @@ on:
         default: 10.4.0
 
 env:
-  DOTNET_VERSION: '10.0.x'
+  DOTNET_VERSION: '11.0.x'
 
 jobs:
 
@@ -117,7 +117,7 @@ jobs:
             -o publish/${{ matrix.rid }}
 
       # The open-source utility plugins (Natural Gas Properties, Heat of Combustion) are separate
-      # net10 assemblies the app loads from plugins/ at runtime. Build each and drop its DLL in;
+      # net11 assemblies the app loads from plugins/ at runtime. Build each and drop its DLL in;
       # their managed dependencies (FileHelpers) already ship at the publish root.
       - name: Add the utility plugins
         run: |
@@ -125,7 +125,7 @@ jobs:
           mkdir -p "$dest"
           for proj in DWSIM.Plugins.NaturalGas DWSIM.Plugins.HeatOfCombustion; do
             dotnet build "plugins/$proj/$proj.vbproj" -c Release -p:Version=${{ steps.version.outputs.value }}
-            cp "plugins/$proj/bin/Release/net10.0/$proj.dll" "$dest/"
+            cp "plugins/$proj/bin/Release/net11.0/$proj.dll" "$dest/"
           done
           ls -la "$dest"
 

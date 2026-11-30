@@ -1,6 +1,6 @@
 # The user interface
 
-Three projects, all net10.0:
+Three projects, all net11.0:
 
 | Project | What it is |
 |---|---|

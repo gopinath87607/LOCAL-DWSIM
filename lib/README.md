@@ -9,7 +9,7 @@ implement them, so they are not optional at compile time. They are a Windows and
 the types load and the interfaces compile anywhere, but activating a CAPE-OPEN component only
 works on Windows. `CapeOpen.dll` also carries a few WinForms parameter editors, which is why it
 names System.Windows.Forms; nothing DWSIM touches reaches them, and the assembly loads on
-net10.0 without it.
+net11.0 without it.
 
 ## Microsoft.Research.Oslo.dll
 
@@ -20,4 +20,4 @@ its concentration profile with its RK45. Pure managed, references only mscorlib 
 
 An OpenDocument writer, used to save the flowsheet report as an .odt. It names System.Drawing
 for a picture type the report never builds; writing a text document with tables works on
-net10.0, which is what the report does.
+net11.0, which is what the report does.

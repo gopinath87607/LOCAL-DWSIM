@@ -6,7 +6,7 @@
 ; The license is the GPL. WebView2 (for the assistant panel) and ChemSep Lite are kept as optional
 ; components.
 ;
-; It packages a self-contained publish folder (the .NET 10 runtime is inside it) into a per-user
+; It packages a self-contained publish folder (the .NET 11 runtime is inside it) into a per-user
 ; installer with Start Menu and desktop shortcuts, .dwxml/.dwxmz/.dwcsd2/.dwrsd2 associations, and
 ; preservation of the extenders, unitops and ppacks folders across a reinstall.
 ;

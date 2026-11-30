@@ -125,6 +125,6 @@ infinity and recording the reason, which the binding reads back and throws.
 
 ## Framework
 
-The engine targets .NET 10. An extension built for .NET Framework 4.7.2 will not load into the
-open edition; rebuild it for `net10.0`, or for `netstandard2.0` if the same binary has to load
+The engine targets .NET 11. An extension built for .NET Framework 4.7.2 will not load into the
+open edition; rebuild it for `net11.0`, or for `netstandard2.0` if the same binary has to load
 into both editions.
