@@ -10,6 +10,7 @@ chemical processes locally.
 ![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
+![LOCAL-DWSIM build](https://github.com/gopinath87607/LOCAL-DWSIM/actions/workflows/local-build.yml/badge.svg)
 
 ## Screenshots
 
@@ -156,6 +157,23 @@ Voice input uses `arecord` and playback uses `aplay` on Linux. A local voice ser
 A dedicated **AI / inference dashboard** showing request latency, tokens, tool-call history,
 provider health, GPU/VRAM and recent errors is a planned addition. The current assistant panel
 shows provider/model selection and MCP, flowsheet and voice status indicators.
+
+## Download
+
+Self-contained desktop builds are produced by GitHub Actions for six targets:
+
+| Platform | Targets |
+|---|---|
+| Windows | x64, ARM64 (portable zip) |
+| Linux | x64, ARM64 (portable tar.gz) |
+| macOS | Intel, Apple Silicon (portable tar.gz) |
+
+- **Latest release:** <https://github.com/gopinath87607/LOCAL-DWSIM/releases/latest>
+- **Build artifacts:** <https://github.com/gopinath87607/LOCAL-DWSIM/actions/workflows/local-build.yml>
+- **Project site:** <https://gopinath87607.github.io/LOCAL-DWSIM/>
+
+A tag named `local-v<version>` creates a draft release with all six archives. The open assistant
+server is bundled under `extenders/AIAssistantFiles/`; no .NET installation is needed.
 
 ## Requirements
 

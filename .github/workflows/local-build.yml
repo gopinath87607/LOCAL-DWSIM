@@ -1,0 +1,174 @@
+name: LOCAL-DWSIM build
+
+# Portable builds for every desktop target. The application is self-contained, so the
+# person who downloads an archive needs no .NET installation. The open assistant server
+# is published into extenders/AIAssistantFiles/ beside the app.
+#
+# A tag named local-v<version> also creates a draft GitHub release with the archives.
+# Manual runs only upload workflow artifacts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version stamped on the build
+        required: true
+        default: 10.4.0
+      create_release:
+        description: Create a draft release with the built archives
+        type: boolean
+        default: false
+  push:
+    tags: ['local-v*']
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_VERSION: '11.0.x'
+
+jobs:
+  publish:
+    name: publish ${{ matrix.rid }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,    archive: zip }
+          - { rid: win-arm64,  archive: zip }
+          - { rid: linux-x64,  archive: tar.gz }
+          - { rid: linux-arm64, archive: tar.gz }
+          - { rid: osx-x64,    archive: tar.gz }
+          - { rid: osx-arm64,  archive: tar.gz }
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '${{ env.DOTNET_VERSION }}'
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            value="${GITHUB_REF_NAME#local-v}"
+          else
+            value="${{ inputs.version }}"
+          fi
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the desktop application
+        run: |
+          dotnet publish ui/DWSIM.UI.Desktop.Avalonia/DWSIM.UI.Desktop.Avalonia.csproj \
+            -c Release -r ${{ matrix.rid }} --self-contained true \
+            -p:Version=${{ steps.version.outputs.value }} \
+            -p:CoolPropRid=${{ matrix.rid }} \
+            -o "publish/${{ matrix.rid }}"
+
+      - name: Publish the open AI assistant server
+        run: |
+          dest="publish/${{ matrix.rid }}/extenders/AIAssistantFiles"
+          mkdir -p "$dest"
+          dotnet publish tools/DWSIM.Assistant/DWSIM.Assistant.csproj \
+            -c Release -r ${{ matrix.rid }} --self-contained true \
+            -p:Version=${{ steps.version.outputs.value }} \
+            -o "$dest"
+
+      - name: Add the utility plugins
+        run: |
+          dest="publish/${{ matrix.rid }}/plugins"
+          mkdir -p "$dest"
+          for proj in DWSIM.Plugins.NaturalGas DWSIM.Plugins.HeatOfCombustion; do
+            dotnet build "plugins/$proj/$proj.vbproj" -c Release -p:Version=${{ steps.version.outputs.value }}
+            cp "plugins/$proj/bin/Release/net11.0/$proj.dll" "$dest/"
+          done
+
+      - name: Add samples and distribution content
+        run: |
+          dest="publish/${{ matrix.rid }}"
+          mkdir -p "$dest/samples"
+          cp -r tests/flowsheets/. "$dest/samples/"
+          cp -r content/addcomps "$dest/addcomps"
+          cp content/readme.txt content/whatsnew.txt "$dest/"
+          mkdir -p "$dest/docs"
+          cp -r helpsystem/docs "$dest/docs/dwsim-help"
+
+      - name: Strip foreign-platform native libraries
+        run: |
+          case "${{ matrix.rid }}" in
+            linux*) find "publish/${{ matrix.rid }}" -name '*.dylib' -delete ;;
+            osx*)   find "publish/${{ matrix.rid }}" -name '*.so'    -delete ;;
+            win*)   find "publish/${{ matrix.rid }}" \( -name '*.so' -o -name '*.dylib' \) -delete ;;
+          esac
+
+      - name: Archive
+        run: |
+          version=${{ steps.version.outputs.value }}
+          mkdir -p artifacts
+          cd "publish/${{ matrix.rid }}"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            zip -qr "$GITHUB_WORKSPACE/artifacts/local-dwsim-$version-${{ matrix.rid }}.zip" .
+          else
+            tar -czf "$GITHUB_WORKSPACE/artifacts/local-dwsim-$version-${{ matrix.rid }}.tar.gz" .
+          fi
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-dwsim-${{ matrix.rid }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: draft release
+    if: startsWith(github.ref, 'refs/tags/local-v') || inputs.create_release
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: local-dwsim-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="local-v${{ inputs.version }}"
+          fi
+          version="${tag#local-v}"
+          gh release create "$tag" artifacts/* \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "LOCAL-DWSIM $version" \
+            --notes "Self-contained desktop builds of LOCAL-DWSIM $version.
+
+          | Archive | Platform |
+          |---|---|
+          | local-dwsim-$version-win-x64.zip | Windows x64 |
+          | local-dwsim-$version-win-arm64.zip | Windows ARM64 |
+          | local-dwsim-$version-linux-x64.tar.gz | Linux x64 |
+          | local-dwsim-$version-linux-arm64.tar.gz | Linux ARM64 |
+          | local-dwsim-$version-osx-x64.tar.gz | macOS Intel |
+          | local-dwsim-$version-osx-arm64.tar.gz | macOS Apple Silicon |
+
+          Unpack the archive and run DWSIM.UI.Desktop.Avalonia (or the .exe on Windows).
+          The open AI assistant server is included under extenders/AIAssistantFiles/.
+
+          Verify downloads with SHA256SUMS. LOCAL-DWSIM is based on DWSIM by
+          Daniel Wagner O. de Medeiros (DanWBR) and contributors, and is distributed
+          under GPL-3.0. See LICENSE and NOTICE.md."

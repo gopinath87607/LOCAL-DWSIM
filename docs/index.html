@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LOCAL-DWSIM — process simulation with a native AI assistant</title>
+  <meta name="description" content="LOCAL-DWSIM is a local build of DWSIM with a native AI chat window, live flowsheet editing, local voice and 87 tools.">
+  <meta property="og:title" content="LOCAL-DWSIM">
+  <meta property="og:description" content="Local process simulation with a native AI assistant.">
+  <meta property="og:image" content="images/welcome.png">
+  <link rel="icon" type="image/png" href="images/icon.png">
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg2: #0f1a33;
+      --card: #141f3b;
+      --card2: #182746;
+      --text: #edf3ff;
+      --muted: #a9b9d9;
+      --line: #27385f;
+      --accent: #4f8dff;
+      --accent2: #8ab4f8;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1000px 520px at 78% -10%, #1a3c78 0%, transparent 60%),
+        radial-gradient(800px 520px at -10% 30%, #14274d 0%, transparent 55%),
+        var(--bg);
+      line-height: 1.55;
+    }
+    a { color: var(--accent2); }
+    .wrap { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 22px 0; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; }
+    .brand strong { font-size: 17px; letter-spacing: .2px; }
+    .hero { padding: 58px 0 26px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 38px; align-items: center; }
+    .eyebrow { color: var(--accent2); font-size: 12px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
+    h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.06; margin: 12px 0 16px; letter-spacing: -1.2px; }
+    .lead { color: var(--muted); font-size: 18px; max-width: 620px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px;
+           text-decoration: none; font-weight: 700; font-size: 14px; border: 1px solid var(--line); }
+    .btn.primary { background: linear-gradient(135deg, #1a73e8, #0b57d0); color: white; border-color: transparent; }
+    .btn.ghost { color: var(--text); background: #ffffff0d; }
+    .btn:hover { filter: brightness(1.12); }
+    .heroart { position: relative; }
+    .heroart img { display: block; width: 100%; border-radius: var(--radius); border: 1px solid var(--line);
+                   box-shadow: 0 30px 70px #0007; }
+    .heroart .orbit { position: absolute; inset: -16px; border: 1px solid #ffffff22; border-radius: 32px; pointer-events: none; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 28px 0 10px; }
+    .feature { background: linear-gradient(180deg, var(--card), #111a30); border: 1px solid var(--line);
+               border-radius: 16px; padding: 18px; }
+    .feature h3 { margin: 0 0 6px; font-size: 15px; }
+    .feature p { margin: 0; color: var(--muted); font-size: 13px; }
+    .band { padding: 54px 0; }
+    .band h2 { font-size: 30px; margin: 0 0 8px; letter-spacing: -.4px; }
+    .band p.sub { color: var(--muted); margin: 0 0 22px; }
+    .shot { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .shot img { display: block; width: 100%; height: auto; }
+    .shot.wide img { width: auto; max-width: 420px; margin: 0 auto; }
+    .shot figcaption { padding: 10px 14px; color: var(--muted); font-size: 12px; }
+    .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .gallery .wide { grid-column: 1 / -1; }
+    .downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .platform { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .platform h3 { margin: 0 0 4px; font-size: 14px; }
+    .platform p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+    .platform a { font-size: 13px; font-weight: 700; text-decoration: none; }
+    .note { color: var(--muted); font-size: 12px; margin-top: 14px; }
+    code { background: #ffffff0d; border: 1px solid var(--line); padding: 2px 6px; border-radius: 6px; font-size: .9em; }
+    footer { border-top: 1px solid var(--line); margin-top: 30px; padding: 26px 0 40px; color: var(--muted); font-size: 12px; }
+    footer a { color: var(--accent2); }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; padding-top: 34px; }
+      .grid, .downloads { grid-template-columns: 1fr; }
+      .gallery { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="https://github.com/gopinath87607/LOCAL-DWSIM">
+        <img src="images/icon.png" alt="LOCAL-DWSIM LD icon">
+        <strong>LOCAL-DWSIM</strong>
+      </a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <div class="eyebrow">Local build · GPL-3.0</div>
+          <h1>Process simulation with a native AI assistant.</h1>
+          <p class="lead">
+            LOCAL-DWSIM keeps the DWSIM simulation engine and adds a dedicated AI chat window
+            beside the flowsheet canvas: live edits, 87 tools, local voice and a Material interface.
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="https://github.com/gopinath87607/LOCAL-DWSIM/releases/latest">Download builds</a>
+            <a class="btn ghost" href="https://github.com/gopinath87607/LOCAL-DWSIM">Source on GitHub</a>
+            <a class="btn ghost" href="https://github.com/gopinath87607/LOCAL-DWSIM/actions/workflows/local-build.yml">Build status</a>
+          </div>
+        </div>
+        <div class="heroart">
+          <div class="orbit"></div>
+          <img src="images/welcome.png" alt="LOCAL-DWSIM start page with the assistant">
+        </div>
+      </section>
+
+      <section class="grid" aria-label="Features">
+        <div class="feature">
+          <h3>Dedicated chat window</h3>
+          <p>A native assistant panel on the start page and beside every flowsheet, not a browser tab.</p>
+        </div>
+        <div class="feature">
+          <h3>Live flowsheet editing</h3>
+          <p>Add units, connect streams, set feeds and solve on the real, interactive canvas.</p>
+        </div>
+        <div class="feature">
+          <h3>87 tools</h3>
+          <p>MCP, live-flowsheet, start-page and unit-conversion tools in one assistant.</p>
+        </div>
+        <div class="feature">
+          <h3>Local and hosted models</h3>
+          <p>OpenAI- and Anthropic-format providers, llama.cpp, Maya and Strata.</p>
+        </div>
+        <div class="feature">
+          <h3>Hands-free voice</h3>
+          <p>Local speech-to-text and Kokoro text-to-speech with wake-word control.</p>
+        </div>
+        <div class="feature">
+          <h3>LD identity</h3>
+          <p>The LOCAL-DWSIM mark on the app icon, splash, assistant and documentation.</p>
+        </div>
+      </section>
+
+      <section class="band" id="screenshots">
+        <h2>Screenshots</h2>
+        <p class="sub">The assistant is the main workspace, so it leads.</p>
+        <div class="gallery">
+          <figure class="shot wide" style="margin:0">
+            <img src="images/assistant-chat.png" alt="The full LOCAL-DWSIM Assistant chat window">
+            <figcaption><strong>Dedicated assistant chat</strong> — the full window with model, tools, status, messages and input.</figcaption>
+          </figure>
+          <figure class="shot" style="margin:0">
+            <img src="images/splash.png" alt="LOCAL-DWSIM splash screen">
+            <figcaption><strong>Splash</strong> — the LD mark and orbit.</figcaption>
+          </figure>
+          <figure class="shot" style="margin:0">
+            <img src="images/icon.png" style="width:190px;margin:28px auto" alt="LOCAL-DWSIM LD icon">
+            <figcaption><strong>LD icon</strong> — the LOCAL-DWSIM mark.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band" id="downloads">
+        <h2>Download</h2>
+        <p class="sub">Self-contained builds; no .NET runtime installation needed.</p>
+        <div class="downloads">
+          <div class="platform">
+            <h3>Windows</h3>
+            <p>x64 and ARM64 · portable zip</p>
+            <a href="https://github.com/gopinath87607/LOCAL-DWSIM/releases/latest">Open the latest release →</a>
+          </div>
+          <div class="platform">
+            <h3>Linux</h3>
+            <p>x64 and ARM64 · portable tar.gz</p>
+            <a href="https://github.com/gopinath87607/LOCAL-DWSIM/releases/latest">Open the latest release →</a>
+          </div>
+          <div class="platform">
+            <h3>macOS</h3>
+            <p>Intel and Apple Silicon · portable tar.gz</p>
+            <a href="https://github.com/gopinath87607/LOCAL-DWSIM/releases/latest">Open the latest release →</a>
+          </div>
+        </div>
+        <p class="note">
+          Builds are produced by GitHub Actions. A tag named <code>local-v&lt;version&gt;</code> creates a draft release with all six archives.
+          Until a release is published, the <a href="https://github.com/gopinath87607/LOCAL-DWSIM/actions/workflows/local-build.yml">build workflow</a>
+          keeps the artifacts.
+        </p>
+      </section>
+
+      <section class="band">
+        <h2>Built on DWSIM</h2>
+        <p class="sub">LOCAL-DWSIM is a modified build of DWSIM, created by Daniel Wagner O. de Medeiros (DanWBR) and contributors.</p>
+        <p class="note">
+          The original simulation engine, unit operations, thermodynamics and user interface belong to the DWSIM project.
+          LOCAL-DWSIM is not affiliated with or endorsed by DWSIM. It is distributed under GPL-3.0; the original
+          copyright notices, licence and third-party acknowledgements are retained.
+          See <a href="https://github.com/gopinath87607/LOCAL-DWSIM/blob/master/LICENSE">LICENSE</a> and
+          <a href="https://github.com/gopinath87607/LOCAL-DWSIM/blob/master/NOTICE.md">NOTICE.md</a>.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      LOCAL-DWSIM · <a href="https://github.com/gopinath87607/LOCAL-DWSIM">GitHub</a> ·
+      <a href="https://dwsim.org">Original DWSIM</a> ·
+      GPL-3.0 · No warranty
+    </footer>
+  </div>
+</body>
+</html>

@@ -152,15 +152,25 @@ public partial class MainWindow : Window
 
         try
         {
+            var name = OperatingSystem.IsWindows() ? "DWSIM.Assistant.exe" : "DWSIM.Assistant";
+            var candidates = new List<string>
+            {
+                // packaged layout: extenders/AIAssistantFiles/DWSIM.Assistant[.exe]
+                Path.Combine(AppContext.BaseDirectory, "extenders", "AIAssistantFiles", name),
+                Path.Combine(AppContext.BaseDirectory, "extenders", name),
+                Path.Combine(AppContext.BaseDirectory, name)
+            };
+
+            // development checkout
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
             while (directory != null && !File.Exists(Path.Combine(directory.FullName, "DWSIM.slnx")))
                 directory = directory.Parent;
-            if (directory == null) return;
+            if (directory != null)
+                candidates.Add(Path.Combine(directory.FullName, "tools", "DWSIM.Assistant", "bin",
+                    "Release", "net11.0", name));
 
-            var name = OperatingSystem.IsWindows() ? "DWSIM.Assistant.exe" : "DWSIM.Assistant";
-            var path = Path.Combine(directory.FullName, "tools", "DWSIM.Assistant", "bin",
-                "Release", "net11.0", name);
-            if (!File.Exists(path)) return;
+            var path = candidates.FirstOrDefault(File.Exists);
+            if (path == null) return;
 
             Process.Start(new ProcessStartInfo(path)
             {
