@@ -67,7 +67,8 @@
     .shot.wide img { width: auto; max-width: 420px; margin: 0 auto; }
     .shot figcaption { padding: 10px 14px; color: var(--muted); font-size: 12px; }
     .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .gallery .wide { grid-column: 1 / -1; }
+    .gallery .shot { margin: 0; }
+    .gallery .wide { grid-column: 1 / -1; width: min(620px, 100%); margin: 0 auto !important; }
     .downloads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
     .platform { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
     .platform h3 { margin: 0 0 4px; font-size: 14px; }
