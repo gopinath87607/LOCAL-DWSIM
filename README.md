@@ -14,20 +14,24 @@ chemical processes locally.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/icon.png" width="88" alt="LOCAL-DWSIM LD icon"><br><br>
+  <img src="docs/images/assistant-chat.png" width="380" alt="The full dedicated LOCAL-DWSIM Assistant chat window"><br>
+  <sub><b>Dedicated assistant chat</b> — the full window: header, model, 87 tools, bridge status, messages and input.</sub>
+</p>
+
+<p align="center">
   <img src="docs/images/welcome.png" width="900" alt="LOCAL-DWSIM start page with the assistant"><br>
-  <sub><b>Start page</b> — LD mark, workflows, recent files and the dedicated assistant.</sub>
+  <sub><b>Start page</b> — LD mark, workflows, recent files and the assistant in place.</sub>
 </p>
 
 <table align="center">
   <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/assistant-flowsheet.png" width="100%" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet"><br>
-      <sub><b>Flowsheet chat</b> — the assistant docked beside a live process canvas.</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
+    <td width="60%" align="center" valign="top">
       <img src="docs/images/splash.png" width="100%" alt="LOCAL-DWSIM splash screen"><br>
       <sub><b>Splash</b> — the LD mark with the orbiting dot.</sub>
+    </td>
+    <td width="40%" align="center" valign="top">
+      <img src="docs/images/icon.png" width="60%" alt="LOCAL-DWSIM LD icon"><br>
+      <sub><b>LD icon</b> — the LOCAL-DWSIM mark.</sub>
     </td>
   </tr>
 </table>
