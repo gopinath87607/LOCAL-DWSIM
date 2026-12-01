@@ -74,6 +74,8 @@
     .platform h3 { margin: 0 0 4px; font-size: 14px; }
     .platform p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
     .platform a { font-size: 13px; font-weight: 700; text-decoration: none; }
+    .demo-video { display: block; width: 100%; border-radius: var(--radius); border: 1px solid var(--line);
+                  box-shadow: 0 30px 70px #0007; background: #050a16; }
     .note { color: var(--muted); font-size: 12px; margin-top: 14px; }
     code { background: #ffffff0d; border: 1px solid var(--line); padding: 2px 6px; border-radius: 6px; font-size: .9em; }
     footer { border-top: 1px solid var(--line); margin-top: 30px; padding: 26px 0 40px; color: var(--muted); font-size: 12px; }
@@ -113,6 +115,16 @@
           <div class="orbit"></div>
           <img src="images/welcome.png" alt="LOCAL-DWSIM start page with the assistant">
         </div>
+      </section>
+
+      <section class="band" id="demo">
+        <h2>See it in action</h2>
+        <p class="sub">A short recorded walkthrough: the start page, the dedicated assistant conversation, and the assistant beside a live flowsheet.</p>
+        <video class="demo-video" controls autoplay muted loop playsinline preload="metadata" poster="demo/poster.jpg">
+          <source src="demo/local-dwsim-demo.mp4" type="video/mp4">
+          Your browser does not support the video tag. Watch the MP4 at
+          <a href="demo/local-dwsim-demo.mp4">demo/local-dwsim-demo.mp4</a>.
+        </video>
       </section>
 
       <section class="grid" aria-label="Features">

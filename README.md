@@ -11,6 +11,8 @@ chemical processes locally.
 ![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 
+**[Watch the visual walkthrough](https://gopinath87607.github.io/LOCAL-DWSIM/#demo)** — start page, assistant conversation and live flowsheet.
+
 ## Screenshots
 
 <p align="center">
