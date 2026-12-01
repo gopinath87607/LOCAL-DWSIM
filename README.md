@@ -11,10 +11,22 @@ chemical processes locally.
 ![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 
+## Screenshots
+
 <p align="center">
-  <img src="docs/images/icon.png" width="84" alt="LOCAL-DWSIM LD icon"><br><br>
-  <img src="docs/images/welcome.png" width="780" alt="LOCAL-DWSIM start page"><br>
-  <sub>The LOCAL-DWSIM start page, with the LD mark and the assistant ready on the right.</sub>
+  <img src="docs/images/icon.png" width="88" alt="LOCAL-DWSIM LD icon"><br><br>
+  <img src="docs/images/welcome.png" width="900" alt="LOCAL-DWSIM start page with the assistant"><br>
+  <sub><b>Start page</b> — LD mark, workflows, recent files and the dedicated assistant.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/assistant-flowsheet.png" width="900" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet"><br>
+  <sub><b>Flowsheet chat</b> — the assistant docked beside a live process canvas.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/splash.png" width="900" alt="LOCAL-DWSIM splash screen"><br>
+  <sub><b>Splash</b> — the LD mark with the orbiting dot.</sub>
 </p>
 
 ## What is LOCAL-DWSIM?
@@ -37,16 +49,6 @@ The name “DWSIM” is used only to describe the origin of this work.
 The assistant is a native Avalonia chat window that opens automatically on the start page and
 docks beside every open flowsheet. It is not a browser panel and it does not replace the
 flowsheet canvas.
-
-<p align="center">
-  <img src="docs/images/assistant-start.png" width="360" alt="The dedicated LOCAL-DWSIM Assistant chat window on the start page"><br>
-  <sub><b>Start page chat</b> — model selector, 87 tools, bridge status, prompt chips and voice controls.</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/assistant-flowsheet.png" width="820" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet"><br>
-  <sub><b>Flowsheet chat</b> — the assistant docked beside the actual process canvas.</sub>
-</p>
 
 - **Start page chat** — the right-hand Assistant tab, ready before a simulation is open.
 - **Flowsheet chat** — a docked assistant beside the actual process canvas.
@@ -119,11 +121,6 @@ Voice input uses `arecord` and playback uses `aplay` on Linux. A local voice ser
   header and the assistant welcome badge. Operating systems render `.ico`/taskbar icons
   statically, so the motion lives inside the app.
 - Credits to the original author and project kept visible in the start page, splash and About box.
-
-<p align="center">
-  <img src="docs/images/splash.png" width="760" alt="LOCAL-DWSIM splash screen"><br>
-  <sub>The LOCAL-DWSIM splash screen, showing the LD mark inside the orbit.</sub>
-</p>
 
 ### Defects fixed along the way
 
