@@ -1,5 +1,6 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:material="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="DWSIM.UI.Desktop.Avalonia.SplashWindow"
         Title="LOCAL-DWSIM"
         Width="1088" Height="509"
@@ -11,57 +12,92 @@
         Background="Transparent"
         TransparencyLevelHint="Transparent">
 
-  <Panel>
+  <Border Margin="12" CornerRadius="22" ClipToBounds="True"
+          BoxShadow="0 18 50 0 #77000000">
+    <Border.Background>
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#0B57D0" Offset="0" />
+        <GradientStop Color="#1A73E8" Offset="0.55" />
+        <GradientStop Color="#0B3D91" Offset="1" />
+      </LinearGradientBrush>
+    </Border.Background>
 
-    <!-- Splash background image -->
-    <Image Source="avares://DWSIM.UI.Desktop.Avalonia/Assets/DWSIM_splash_v10.png"
-           Stretch="Fill" />
+    <Grid ClipToBounds="True">
 
-    <!-- Overlaid text using Canvas for absolute positioning -->
-    <Canvas>
+      <!-- Decorative shapes, no third-party artwork -->
+      <Border Width="480" Height="480" CornerRadius="240" Background="#10FFFFFF"
+              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-220,-120,0" />
+      <Border Width="320" Height="320" CornerRadius="160" Background="#0CFFFFFF"
+              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,120,-190" />
+      <material:MaterialIcon Kind="Flask" Width="330" Height="330"
+                            Foreground="#18FFFFFF"
+                            HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Margin="0,0,-20,0" />
 
-      <!-- LOCAL-DWSIM wordmark over the original splash art -->
-      <TextBlock Name="LblBrand"
-                 Canvas.Left="260" Canvas.Top="62"
-                 FontWeight="Bold"
-                 FontSize="22"
-                 Foreground="#0D72A6"
-                 Text="LOCAL-DWSIM" />
+      <Grid Margin="56,44,56,34" RowDefinitions="Auto,*,Auto">
 
-      <!-- Version string -->
-      <TextBlock Name="LblVersion"
-                 Canvas.Left="260" Canvas.Top="100"
-                 FontWeight="Bold"
-                 FontSize="{DynamicResource FontSizeSmall}"
-                 Foreground="#0D72A6" />
+        <!-- Wordmark -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="16">
+          <Border Width="58" Height="58" CornerRadius="17" Background="#33FFFFFF"
+                  VerticalAlignment="Center">
+            <material:MaterialIcon Kind="AutoAwesome" Width="30" Height="30"
+                                  Foreground="White"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="LOCAL-DWSIM" FontSize="38" FontWeight="Bold"
+                       Foreground="White" LetterSpacing="0.5" />
+            <TextBlock Text="Local process simulation, modeling and optimization"
+                       FontSize="13" Foreground="#DDE9FF" />
+          </StackPanel>
+        </StackPanel>
 
-      <!-- GPL notice -->
-      <TextBlock Name="LblGPL"
-                 Canvas.Left="260" Canvas.Top="125"
-                 Width="700"
-                 TextWrapping="Wrap"
-                 Foreground="#0D72A6"
-                 FontSize="{DynamicResource FontSizeSmall}"
-                 Text="Based on DWSIM, created by Daniel Wagner O. de Medeiros (DanWBR) and contributors. Released under the GNU General Public License (GPL) version 3; see the About box for third-party licences." />
+        <!-- What is starting -->
+        <StackPanel Grid.Row="1" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Text="Build, solve and explore chemical processes."
+                     FontSize="20" FontWeight="SemiBold" Foreground="White" />
+          <TextBlock Text="with a native local AI assistant beside the flowsheet canvas"
+                     FontSize="13" Foreground="#DDE9FF" />
+          <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+            <Border Background="#22FFFFFF" CornerRadius="12" Padding="11,5" Margin="0,0,8,6">
+              <TextBlock Text="LOCAL BUILD" FontSize="10" FontWeight="SemiBold"
+                         Foreground="White" LetterSpacing="1" />
+            </Border>
+            <Border Background="#22FFFFFF" CornerRadius="12" Padding="11,5" Margin="0,0,8,6">
+              <TextBlock Text="NATIVE AI ASSISTANT" FontSize="10" FontWeight="SemiBold"
+                         Foreground="White" LetterSpacing="1" />
+            </Border>
+            <Border Background="#22FFFFFF" CornerRadius="12" Padding="11,5" Margin="0,0,8,6">
+              <TextBlock Text="GPL-3.0" FontSize="10" FontWeight="SemiBold"
+                         Foreground="White" LetterSpacing="1" />
+            </Border>
+          </WrapPanel>
+        </StackPanel>
 
-      <!-- Credit to the original project -->
-      <TextBlock Name="LblCredit"
-                 Canvas.Left="260" Canvas.Top="160"
-                 Width="700" MaxHeight="260"
-                 VerticalAlignment="Top"
-                 TextWrapping="Wrap"
-                 TextTrimming="CharacterEllipsis"
-                 Foreground="#0D72A6"
-                 FontSize="7.5" />
+        <!-- Legal notices and progress -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3" MaxWidth="720" VerticalAlignment="Bottom">
+            <TextBlock Name="LblVersion" FontSize="11" FontWeight="SemiBold"
+                       Foreground="White" />
+            <TextBlock Name="LblCredit" FontSize="10.5" Foreground="#DDE9FF"
+                       TextWrapping="Wrap" MaxWidth="700" />
+            <TextBlock Text="Released under the GNU General Public License v3. Third-party licences are listed in the About box."
+                       FontSize="9.5" Foreground="#BFD3F5" TextWrapping="Wrap" MaxWidth="700" />
+            <TextBlock Name="LblCopyright" FontSize="9.5" Foreground="#BFD3F5"
+                       TextWrapping="Wrap" MaxWidth="700" />
+          </StackPanel>
 
-      <!-- Copyright -->
-      <TextBlock Name="LblCopyright"
-                 Canvas.Left="260" Canvas.Top="430"
-                 FontSize="{DynamicResource FontSizeSmall}"
-                 Foreground="#0D72A6" />
+          <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Bottom"
+                      HorizontalAlignment="Right" Margin="28,0,0,0">
+            <TextBlock Text="Starting LOCAL-DWSIM..." FontSize="10"
+                       Foreground="#DDE9FF" HorizontalAlignment="Right" />
+            <ProgressBar IsIndeterminate="True" Width="190" Height="3"
+                         Foreground="#BBD4FF" Background="#33FFFFFF" />
+          </StackPanel>
+        </Grid>
 
-    </Canvas>
-
-  </Panel>
+      </Grid>
+    </Grid>
+  </Border>
 
 </Window>
