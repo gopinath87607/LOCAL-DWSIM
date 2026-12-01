@@ -19,15 +19,18 @@ chemical processes locally.
   <sub><b>Start page</b> — LD mark, workflows, recent files and the dedicated assistant.</sub>
 </p>
 
-<p align="center">
-  <img src="docs/images/assistant-flowsheet.png" width="900" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet"><br>
-  <sub><b>Flowsheet chat</b> — the assistant docked beside a live process canvas.</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/splash.png" width="900" alt="LOCAL-DWSIM splash screen"><br>
-  <sub><b>Splash</b> — the LD mark with the orbiting dot.</sub>
-</p>
+<table align="center">
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/assistant-flowsheet.png" width="100%" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet"><br>
+      <sub><b>Flowsheet chat</b> — the assistant docked beside a live process canvas.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/images/splash.png" width="100%" alt="LOCAL-DWSIM splash screen"><br>
+      <sub><b>Splash</b> — the LD mark with the orbiting dot.</sub>
+    </td>
+  </tr>
+</table>
 
 ## What is LOCAL-DWSIM?
 
