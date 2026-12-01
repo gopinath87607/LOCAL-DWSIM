@@ -1,91 +1,237 @@
-﻿## LOCAL-DWSIM - Local Process Simulator
-Copyright 2008-2026 Daniel Wagner Oliveira de Medeiros and contributors
+﻿# LOCAL-DWSIM
 
-LOCAL-DWSIM is a local build of DWSIM for modeling, simulating, and optimizing steady-state
-and dynamic chemical processes, with a native AI assistant beside the flowsheet canvas.
+**Local process simulation, modeling and optimization — with a native AI assistant beside the flowsheet canvas.**
 
-It is based on the open-source DWSIM project created by **Daniel Wagner Oliveira de Medeiros
-(DanWBR)** and developed with contributions from the DWSIM community. All credit for the
+LOCAL-DWSIM is a modified build of [DWSIM](https://dwsim.org), the open-source steady-state and
+dynamic process simulator. It keeps the complete DWSIM simulation engine, unit operations,
+thermodynamics and solver, and adds a native AI workspace built for people who want to model
+chemical processes locally.
+
+![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
+![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)
+![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
+
+<p align="center">
+  <img src="docs/images/welcome.png" width="780" alt="LOCAL-DWSIM start page">
+</p>
+
+## What is LOCAL-DWSIM?
+
+LOCAL-DWSIM is based on the open-source DWSIM project created by **Daniel Wagner Oliveira de
+Medeiros (DanWBR)** and developed with contributions from the DWSIM community. All credit for the
 simulation engine, unit operations, thermodynamics and original user interface belongs to them.
 
-- Original project: https://dwsim.org
-- Upstream source: https://github.com/DanWBR/dwsim10
+- Original project: <https://dwsim.org>
+- Upstream source: <https://github.com/DanWBR/dwsim10>
+- This repository: <https://github.com/gopinath87607/LOCAL-DWSIM>
 
-### License
+LOCAL-DWSIM is not affiliated with, sponsored by, or endorsed by the DWSIM project or its author.
+The name “DWSIM” is used only to describe the origin of this work.
 
-LOCAL-DWSIM is distributed under the same licence as DWSIM, the GNU General Public License
-(GPL) Version 3. The original copyright notices and third-party acknowledgements are retained.
+## What we built
 
-See [LICENSE](LICENSE) for the full licence and [NOTICE.md](NOTICE.md) for the modification
-notice and attribution. The complete corresponding source is this repository; if you
-redistribute binaries, point recipients here.
+### A dedicated AI chat window, not a web page
 
-LOCAL-DWSIM is not affiliated with, sponsored by, or endorsed by the DWSIM project or its
-author.
+The assistant is a native Avalonia chat window that opens automatically on the start page and
+docks beside every open flowsheet. It is not a browser panel and it does not replace the
+flowsheet canvas.
 
-### Supported Operating Systems
+- **Start page chat** — the right-hand Assistant tab, ready before a simulation is open.
+- **Flowsheet chat** — a docked assistant beside the actual process canvas.
+- **Persistent history** — one shared transcript across flowsheets, stored in
+  `~/.config/DWSIM/assistant-chat.json`; opening a new flowsheet does not reset it.
+- **Streaming answers** — responses arrive as they are generated.
+- **Thinking expander** — model reasoning is kept in a collapsible section.
+- **Tool cards** — every tool call, its arguments and its result are shown and expandable.
+- **Model and settings** — provider, model, system prompt, tool limits, voice and wake word are
+  editable from the assistant settings window.
 
-- Windows (x64/arm64)
-- Linux (x64/arm64)
-- macOS (x64/arm64)
+### Live flowsheet editing
 
-## Building
+The assistant can work on the flowsheet that is actually open on screen, not a separate preview:
 
-```
+- inspect the current objects, streams, connections and results;
+- add compounds, set the property package, add and connect unit operations;
+- set feed conditions, solve, and read the results back;
+- add sections from the live bridge, including separators and chromatography columns;
+- show every action on the real, movable, interactive canvas.
+
+The live bridge runs at `127.0.0.1:5002`; the start-page bridge runs at `127.0.0.1:5003`.
+
+### Local and remote model providers
+
+The assistant speaks both major API formats and can use a local model server or a hosted model:
+
+- OpenAI Chat Completions format;
+- Anthropic Messages format;
+- local llama.cpp and other OpenAI-compatible servers;
+- Maya and Strata local endpoints;
+- provider profiles with separate base URLs, API keys and models.
+
+### Over 80 tools
+
+The assistant has access to the DWSIM simulation through three tool families:
+
+- **58 MCP tools** from `tools/DWSIM.MCPServer` for headless flowsheet creation and solving;
+- **live tools** for the open flowsheet, validation, sections, connections, feeds and results;
+- **start-page tools** for recent files, samples, the case library and FOSSEE entries;
+- unit conversion and flowsheet summarisation tools.
+
+The MCP server is also available on its own over stdio or HTTP/SSE.
+
+### Hands-free voice
+
+A full voice loop is built into the assistant:
+
+- local speech-to-text through the voice server;
+- local Kokoro text-to-speech through the voice server;
+- wake word (“Hey DWSIM” by default) with recognition aliases;
+- automatic send after a spoken request;
+- automatic spoken replies, paused while the model is thinking or speaking;
+- microphone, speak, stop and hands-free controls in the chat panel;
+- voice list loaded from the local server, with the built-in Kokoro voices as a fallback.
+
+Voice input uses `arecord` and playback uses `aplay` on Linux. A local voice server exposing
+`/api/voice/transcribe`, `/api/voice/speak` and `/voices` is required for speech.
+
+### Material design and a new start page
+
+- Material.Avalonia controls and Material icons across the desktop application.
+- Theme-aware colours for light and dark mode.
+- A redesigned LOCAL-DWSIM welcome screen with a hero, workflow cards, resource chips, recent
+  files, samples, the case library and FOSSEE flowsheets.
+- A new LOCAL-DWSIM splash screen and application icon.
+- Credits to the original author and project kept visible in the start page, splash and About box.
+
+### Defects fixed along the way
+
+- Second chat request no longer freezes the UI (the SSE reader now reads asynchronously).
+- Enter sends the message; Shift+Enter inserts a newline.
+- Chat history survives opening a new flowsheet.
+- Thinking output is shown in an expander instead of being lost.
+- The live bridge accepts both `localhost` and `127.0.0.1`.
+- Live section creation returns the real error instead of a `KeyError`.
+- Live mode uses the actual flowsheet canvas, not a separate non-interactive window.
+
+## Project status
+
+| Area | Status |
+|---|---|
+| Native assistant chat window | Working |
+| Shared chat history and thinking expander | Working |
+| Live flowsheet editing | Working |
+| OpenAI / Anthropic / llama.cpp / Maya / Strata profiles | Working |
+| Local speech-to-text and Kokoro text-to-speech | Working, with a local voice server |
+| Material UI, themes, start page, splash and icon | Working |
+| MCP server, live bridge and start-page tools | Working |
+| AI inference metrics dashboard | Not built yet |
+| In-process local model inference | Not built; the app connects to local servers |
+
+A dedicated **AI / inference dashboard** showing request latency, tokens, tool-call history,
+provider health, GPU/VRAM and recent errors is a planned addition. The current assistant panel
+shows provider/model selection and MCP, flowsheet and voice status indicators.
+
+<p align="center">
+  <img src="docs/images/splash.png" width="760" alt="LOCAL-DWSIM splash screen">
+</p>
+
+## Requirements
+
+- .NET 11 SDK.
+- Windows, Linux or macOS. Development and testing are done on Linux.
+- On Linux, `arecord` and `aplay` from `alsa-utils` for voice input and output.
+- Optional: a local voice server for speech-to-text and text-to-speech.
+- Optional: an OpenAI- or Anthropic-compatible model endpoint, locally or remotely.
+
+## Build and run
+
+Clone with submodules:
+
+```bash
 git clone --recursive https://github.com/gopinath87607/LOCAL-DWSIM
+cd LOCAL-DWSIM
 ```
 
-```
+Build and start the desktop application:
+
+```bash
 dotnet build DWSIM.slnx
-```
-
-```
 dotnet run --project ui/DWSIM.UI.Desktop.Avalonia
 ```
 
 A flowsheet path on the command line opens as the first document.
 
-## Layout
+If the desktop does not start on a machine without usable GPU acceleration, force software
+rendering:
 
-| Folder | What is in it |
-|---|---|
-| `engine/` | The simulator: interfaces, thermodynamics, unit operations, the flowsheet and its solver, the automation and fluent APIs |
-| `ui/` | The desktop application, written in Avalonia |
-| `external/` | Third-party source, as submodules |
-| `lib/` | Managed assemblies that are not on NuGet, with a note on each |
-| `tests/` | The test suites and the sample flowsheets they run |
-| `packaging/` | The scripts that turn a publish into a `.deb`, an `.app` and a DMG |
-| `tools/` | Programs that are not the application: the MCP server, and build-time helpers |
-| `docs/` | Notes that outlive a commit message |
+```bash
+DWSIM_SOFTWARE_RENDER=1 dotnet run --project ui/DWSIM.UI.Desktop.Avalonia
+```
 
-Sixty-three projects. Every assembly is versioned `10.2.0.0` from `Directory.Build.props`;
-third-party source under `external/` keeps the version its author gave it.
+The assistant server is started automatically by the desktop application and listens on
+`http://localhost:5834`. The assistant configuration is kept in
+`~/.config/DWSIM/assistant.json`; API keys are never stored in this repository.
 
 ## Testing
 
-```
+```bash
 dotnet test DWSIM.slnx
 ```
 
-Seven suites, two hundred and eleven tests: the linear programming solver, the settings file,
-the analytical thermodynamic derivatives against numerical ones, the managed IPOPT solver, its
-linear algebra and its façade, the fluent API, and the engine smoke tests, which load the
-compound databases, register the property packages, and load and solve the fourteen sample
-flowsheets under `tests/flowsheets`.
+The solution contains the upstream engine suites: linear programming, settings, thermodynamic
+derivatives, IPOPT, the fluent API and the engine smoke tests, which load the compound databases,
+register the property packages, and load and solve the sample flowsheets under `tests/flowsheets`.
 
-All fourteen sample flowsheets solve. The two liquid-liquid extraction samples are also
-checked with perturbed initial stage temperatures, component balances, column-model energy
-balances and stage equilibrium checks.
+## Repository layout
 
-## The MCP server
+| Folder | What is in it |
+|---|---|
+| `engine/` | The simulator: interfaces, thermodynamics, unit operations, the flowsheet and its solver, automation and fluent APIs |
+| `ui/` | The Avalonia desktop application and shared UI projects |
+| `extensions/` | Extensions, including the live flowsheet bridge and the AI assistant extension |
+| `tools/` | The assistant server, the MCP server, and build-time helpers |
+| `external/` | Third-party source, as submodules |
+| `lib/` | Managed assemblies that are not on NuGet |
+| `tests/` | Test suites and their sample flowsheets |
+| `packaging/` | Packaging scripts and icons |
+| `docs/` | Notes and README screenshots |
 
-`tools/DWSIM.MCPServer` exposes the flowsheet, the streams, the unit operations, the
-thermodynamics and the solver as twenty-seven Model Context Protocol tools, over stdio or over
-HTTP with server-sent events, so an assistant can build and solve a simulation.
+The assistant server lives in `tools/DWSIM.Assistant`, the MCP server in
+`tools/DWSIM.MCPServer`, and the desktop assistant UI in
+`ui/DWSIM.UI.Desktop.Avalonia/AssistantChatPanel.cs`.
 
+## Upstream
+
+The original DWSIM remote is kept as `upstream`:
+
+```bash
+git remote add upstream https://github.com/DanWBR/dwsim10.git
+git fetch upstream
 ```
-dotnet run --project tools/DWSIM.MCPServer -- --stdio
-```
 
-`--http --port 5000` serves the same tools over SSE instead. It sits on the automation and fluent
-APIs and on nothing else.
+Merging upstream changes may conflict with the LOCAL-DWSIM branding; review conflicts in the
+start page, splash, About box and assistant files.
+
+## License and credits
+
+LOCAL-DWSIM is distributed under the **GNU General Public License version 3**, the same licence as
+DWSIM. The original copyright notices, licence text and third-party acknowledgements are retained.
+
+- Full licence: [LICENSE](LICENSE)
+- Modification notice and attribution: [NOTICE.md](NOTICE.md)
+
+### Original project
+
+**DWSIM — Open Source Process Simulator**
+
+Copyright 2008-2026 Daniel Wagner Oliveira de Medeiros and contributors
+
+<https://dwsim.org> · <https://github.com/DanWBR/dwsim10>
+
+DWSIM uses ChemSep pure-compound data, thermo and chemicals, OPEM, Reaktoro, ReoGrid and other
+third-party components. Their acknowledgements and licences are listed in the About box and in
+the source tree.
+
+This program is distributed in the hope that it will be useful, but **WITHOUT ANY WARRANTY**;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for details.
