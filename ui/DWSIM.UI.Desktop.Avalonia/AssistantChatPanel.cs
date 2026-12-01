@@ -149,9 +149,9 @@ public sealed class AssistantChatPanel : UserControl
         // ── header ─────────────────────────────────────────────────────────────────────────
         var logo = new Border
         {
-            Width = 34,
-            Height = 34,
-            CornerRadius = new CornerRadius(17),
+            Width = 30,
+            Height = 30,
+            CornerRadius = new CornerRadius(15),
             Background = Brush("#33ffffff"),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new MaterialIcon
@@ -164,13 +164,20 @@ public sealed class AssistantChatPanel : UserControl
                 VerticalAlignment = VerticalAlignment.Center
             }
         };
-        var headerText = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        var headerText = new StackPanel
+        {
+            Spacing = 1,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipToBounds = true
+        };
         headerText.Children.Add(new TextBlock
         {
             Text = "LOCAL-DWSIM Assistant",
-            FontSize = 16,
+            FontSize = 14,
             FontWeight = FontWeight.SemiBold,
-            Foreground = Brushes.White
+            Foreground = Brushes.White,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap
         });
         _subtitle = new TextBlock
         {
@@ -179,14 +186,15 @@ public sealed class AssistantChatPanel : UserControl
             Foreground = OnAccentBrush
         };
         headerText.Children.Add(_subtitle);
-        var headerLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        var headerLeft = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
         headerLeft.Children.Add(logo);
+        Grid.SetColumn(headerText, 1);
         headerLeft.Children.Add(headerText);
 
         var headerButtons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            Spacing = 4,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -201,7 +209,7 @@ public sealed class AssistantChatPanel : UserControl
         var headerBorder = new Border
         {
             Background = AccentGradient(),
-            Padding = new Thickness(14, 12),
+            Padding = new Thickness(12, 10),
             Child = header
         };
         root.Children.Add(headerBorder);
@@ -2232,8 +2240,8 @@ public sealed class AssistantChatPanel : UserControl
         var button = new Button
         {
             Content = icon,
-            Width = 34,
-            Height = 34,
+            Width = 30,
+            Height = 30,
             Padding = new Thickness(0),
             Background = Brushes.Transparent,
             BorderBrush = Brush("#55FFFFFF")

@@ -36,6 +36,18 @@ The assistant is a native Avalonia chat window that opens automatically on the s
 docks beside every open flowsheet. It is not a browser panel and it does not replace the
 flowsheet canvas.
 
+<p align="center">
+  <img src="docs/images/assistant-start.png" width="380" alt="The dedicated LOCAL-DWSIM Assistant chat window on the start page">
+</p>
+
+The dedicated assistant chat window on the start page: model selector, tool and bridge status,
+prompt chips and the voice controls. With a flowsheet open, the conversation docks beside the
+canvas:
+
+<p align="center">
+  <img src="docs/images/assistant-flowsheet.png" width="820" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet">
+</p>
+
 - **Start page chat** — the right-hand Assistant tab, ready before a simulation is open.
 - **Flowsheet chat** — a docked assistant beside the actual process canvas.
 - **Persistent history** — one shared transcript across flowsheets, stored in
@@ -68,9 +80,9 @@ The assistant speaks both major API formats and can use a local model server or 
 - Maya and Strata local endpoints;
 - provider profiles with separate base URLs, API keys and models.
 
-### Over 80 tools
+### 87 tools
 
-The assistant has access to the DWSIM simulation through three tool families:
+The assistant reports **87 tools** in the current build, across three tool families:
 
 - **58 MCP tools** from `tools/DWSIM.MCPServer` for headless flowsheet creation and solving;
 - **live tools** for the open flowsheet, validation, sections, connections, feeds and results;
