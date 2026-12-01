@@ -152,6 +152,7 @@ jobs:
           fi
           version="${tag#local-v}"
           gh release create "$tag" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$GITHUB_SHA" \
             --title "LOCAL-DWSIM $version" \
