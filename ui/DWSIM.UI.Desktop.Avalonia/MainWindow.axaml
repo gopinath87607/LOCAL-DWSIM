@@ -58,10 +58,10 @@
           <Border Classes="welcomeHero">
             <StackPanel Spacing="12">
               <StackPanel Orientation="Horizontal" Spacing="10">
-                <Border Width="36" Height="36" CornerRadius="18" Background="#33FFFFFF"
-                        VerticalAlignment="Center">
-                  <material:MaterialIcon Kind="AutoAwesome" Width="20" Height="20" Foreground="White"
-                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Border Width="38" Height="38" CornerRadius="12" Background="#22FFFFFF"
+                        Padding="2" VerticalAlignment="Center">
+                  <Image Source="avares://DWSIM.UI.Desktop.Avalonia/Assets/local-dwsim.png"
+                         Stretch="Uniform" />
                 </Border>
                 <StackPanel Spacing="1" VerticalAlignment="Center">
                   <TextBlock Text="LOCAL-DWSIM" Classes="welcomeHeroTitle" />

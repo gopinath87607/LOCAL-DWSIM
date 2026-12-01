@@ -51,11 +51,10 @@
               <Border Width="7" Height="7" CornerRadius="3.5" Background="White"
                       HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,0" />
             </Grid>
-            <Border Width="56" Height="56" CornerRadius="16" Background="#33FFFFFF"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
-              <material:MaterialIcon Kind="AutoAwesome" Width="29" Height="29"
-                                    Foreground="White"
-                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Width="58" Height="58" CornerRadius="17" Background="#22FFFFFF"
+                    Padding="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Image Source="avares://DWSIM.UI.Desktop.Avalonia/Assets/local-dwsim.png"
+                     Stretch="Uniform" />
             </Border>
           </Grid>
           <StackPanel Spacing="2" VerticalAlignment="Center">

@@ -12,7 +12,9 @@ chemical processes locally.
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 
 <p align="center">
-  <img src="docs/images/welcome.png" width="780" alt="LOCAL-DWSIM start page">
+  <img src="docs/images/icon.png" width="84" alt="LOCAL-DWSIM LD icon"><br><br>
+  <img src="docs/images/welcome.png" width="780" alt="LOCAL-DWSIM start page"><br>
+  <sub>The LOCAL-DWSIM start page, with the LD mark and the assistant ready on the right.</sub>
 </p>
 
 ## What is LOCAL-DWSIM?
@@ -37,15 +39,13 @@ docks beside every open flowsheet. It is not a browser panel and it does not rep
 flowsheet canvas.
 
 <p align="center">
-  <img src="docs/images/assistant-start.png" width="380" alt="The dedicated LOCAL-DWSIM Assistant chat window on the start page">
+  <img src="docs/images/assistant-start.png" width="360" alt="The dedicated LOCAL-DWSIM Assistant chat window on the start page"><br>
+  <sub><b>Start page chat</b> — model selector, 87 tools, bridge status, prompt chips and voice controls.</sub>
 </p>
 
-The dedicated assistant chat window on the start page: model selector, tool and bridge status,
-prompt chips and the voice controls. With a flowsheet open, the conversation docks beside the
-canvas:
-
 <p align="center">
-  <img src="docs/images/assistant-flowsheet.png" width="820" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet">
+  <img src="docs/images/assistant-flowsheet.png" width="820" alt="The LOCAL-DWSIM Assistant docked beside a three-phase separator flowsheet"><br>
+  <sub><b>Flowsheet chat</b> — the assistant docked beside the actual process canvas.</sub>
 </p>
 
 - **Start page chat** — the right-hand Assistant tab, ready before a simulation is open.
@@ -112,11 +112,17 @@ Voice input uses `arecord` and playback uses `aplay` on Linux. A local voice ser
 - Theme-aware colours for light and dark mode.
 - A redesigned LOCAL-DWSIM welcome screen with a hero, workflow cards, resource chips, recent
   files, samples, the case library and FOSSEE flowsheets.
-- A new LOCAL-DWSIM splash screen and application icon.
+- A new LD monogram application icon and splash screen; the LD mark also appears in the start
+  page hero.
 - A slow orbit animation around the LOCAL-DWSIM mark on the splash screen, the assistant
   header and the assistant welcome badge. Operating systems render `.ico`/taskbar icons
   statically, so the motion lives inside the app.
 - Credits to the original author and project kept visible in the start page, splash and About box.
+
+<p align="center">
+  <img src="docs/images/splash.png" width="760" alt="LOCAL-DWSIM splash screen"><br>
+  <sub>The LOCAL-DWSIM splash screen, showing the LD mark inside the orbit.</sub>
+</p>
 
 ### Defects fixed along the way
 
@@ -145,10 +151,6 @@ Voice input uses `arecord` and playback uses `aplay` on Linux. A local voice ser
 A dedicated **AI / inference dashboard** showing request latency, tokens, tool-call history,
 provider health, GPU/VRAM and recent errors is a planned addition. The current assistant panel
 shows provider/model selection and MCP, flowsheet and voice status indicators.
-
-<p align="center">
-  <img src="docs/images/splash.png" width="760" alt="LOCAL-DWSIM splash screen">
-</p>
 
 ## Requirements
 
