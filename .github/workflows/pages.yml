@@ -30,5 +30,10 @@ jobs:
         with:
           path: docs
 
+      # The Pages deployment can race the artifact index and report "Found 0
+      # artifact(s)" even though the upload succeeded; give it a moment.
+      - name: Wait for the Pages artifact
+        run: sleep 15
+
       - id: deployment
         uses: actions/deploy-pages@v4
