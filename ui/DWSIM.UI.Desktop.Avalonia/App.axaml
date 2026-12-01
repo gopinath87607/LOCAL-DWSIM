@@ -406,6 +406,21 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
 
+    <!-- A slow orbit layer around the LOCAL-DWSIM mark. The Grid carries a RotateTransform;
+         this keeps the mark static while the ring and its dot travel around it. -->
+    <Style Selector="Grid.orbit">
+      <Style.Animations>
+        <Animation Duration="0:0:12" IterationCount="Infinite">
+          <KeyFrame Cue="0%">
+            <Setter Property="RotateTransform.Angle" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="RotateTransform.Angle" Value="360" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+
     <!-- LOCAL-DWSIM welcome screen: a gradient hero, cards for the main workflows and a
          compact credit footer. The controls keep their original names and handlers. -->
     <Style Selector="Border.welcomeHero">

@@ -113,6 +113,9 @@ Voice input uses `arecord` and playback uses `aplay` on Linux. A local voice ser
 - A redesigned LOCAL-DWSIM welcome screen with a hero, workflow cards, resource chips, recent
   files, samples, the case library and FOSSEE flowsheets.
 - A new LOCAL-DWSIM splash screen and application icon.
+- A slow orbit animation around the LOCAL-DWSIM mark on the splash screen, the assistant
+  header and the assistant welcome badge. Operating systems render `.ico`/taskbar icons
+  statically, so the motion lives inside the app.
 - Credits to the original author and project kept visible in the start page, splash and About box.
 
 ### Defects fixed along the way

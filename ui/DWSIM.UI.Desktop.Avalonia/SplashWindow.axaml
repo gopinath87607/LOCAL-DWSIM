@@ -38,12 +38,26 @@
 
         <!-- Wordmark -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="16">
-          <Border Width="58" Height="58" CornerRadius="17" Background="#33FFFFFF"
-                  VerticalAlignment="Center">
-            <material:MaterialIcon Kind="AutoAwesome" Width="30" Height="30"
-                                  Foreground="White"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
+          <Grid Width="82" Height="82" VerticalAlignment="Center">
+            <Ellipse Width="78" Height="78" Stroke="#22FFFFFF" StrokeThickness="1"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Grid Classes="orbit" Width="82" Height="82" RenderTransformOrigin="50%,50%">
+              <Grid.RenderTransform>
+                <RotateTransform />
+              </Grid.RenderTransform>
+              <Ellipse Width="72" Height="72" Stroke="#66FFFFFF" StrokeThickness="1"
+                       StrokeDashArray="1,6"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Border Width="7" Height="7" CornerRadius="3.5" Background="White"
+                      HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,0" />
+            </Grid>
+            <Border Width="56" Height="56" CornerRadius="16" Background="#33FFFFFF"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+              <material:MaterialIcon Kind="AutoAwesome" Width="29" Height="29"
+                                    Foreground="White"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Grid>
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="LOCAL-DWSIM" FontSize="38" FontWeight="Bold"
                        Foreground="White" LetterSpacing="0.5" />

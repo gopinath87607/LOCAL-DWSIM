@@ -15,6 +15,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -147,12 +148,13 @@ public sealed class AssistantChatPanel : UserControl
         };
 
         // ── header ─────────────────────────────────────────────────────────────────────────
-        var logo = new Border
+        var logoMark = new Border
         {
             Width = 30,
             Height = 30,
             CornerRadius = new CornerRadius(15),
             Background = Brush("#33ffffff"),
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Child = new MaterialIcon
             {
@@ -164,6 +166,40 @@ public sealed class AssistantChatPanel : UserControl
                 VerticalAlignment = VerticalAlignment.Center
             }
         };
+        var logoOrbit = new Grid
+        {
+            Width = 38,
+            Height = 38,
+            RenderTransform = new RotateTransform(),
+            RenderTransformOrigin = RelativePoint.Center,
+            Classes = { "orbit" }
+        };
+        logoOrbit.Children.Add(new Ellipse
+        {
+            Width = 36,
+            Height = 36,
+            Stroke = Brush("#55FFFFFF"),
+            StrokeThickness = 1,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        logoOrbit.Children.Add(new Border
+        {
+            Width = 5,
+            Height = 5,
+            CornerRadius = new CornerRadius(2.5),
+            Background = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top
+        });
+        var logo = new Grid
+        {
+            Width = 38,
+            Height = 38,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        logo.Children.Add(logoOrbit);
+        logo.Children.Add(logoMark);
         var headerText = new StackPanel
         {
             Spacing = 1,
@@ -939,7 +975,8 @@ public sealed class AssistantChatPanel : UserControl
             Height = 52,
             CornerRadius = new CornerRadius(26),
             Background = AccentGradient(),
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new MaterialIcon
             {
                 Kind = MaterialIconKind.AutoAwesome,
@@ -950,7 +987,41 @@ public sealed class AssistantChatPanel : UserControl
                 VerticalAlignment = VerticalAlignment.Center
             }
         };
-        stack.Children.Add(badge);
+        var badgeOrbit = new Grid
+        {
+            Width = 66,
+            Height = 66,
+            RenderTransform = new RotateTransform(),
+            RenderTransformOrigin = RelativePoint.Center,
+            Classes = { "orbit" }
+        };
+        badgeOrbit.Children.Add(new Ellipse
+        {
+            Width = 64,
+            Height = 64,
+            Stroke = Brush("#551A73E8"),
+            StrokeThickness = 1,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        badgeOrbit.Children.Add(new Border
+        {
+            Width = 6,
+            Height = 6,
+            CornerRadius = new CornerRadius(3),
+            Background = AccentBrush,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top
+        });
+        var badgeHost = new Grid
+        {
+            Width = 66,
+            Height = 66,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        badgeHost.Children.Add(badgeOrbit);
+        badgeHost.Children.Add(badge);
+        stack.Children.Add(badgeHost);
         stack.Children.Add(new TextBlock
         {
             Text = _startPage
