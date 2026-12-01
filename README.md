@@ -1,4 +1,4 @@
-﻿# LOCAL-DWSIM
+# LOCAL-DWSIM
 
 **Local process simulation, modeling and optimization — with a native AI assistant beside the flowsheet canvas.**
 
