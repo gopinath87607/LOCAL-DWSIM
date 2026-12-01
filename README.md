@@ -10,7 +10,6 @@ chemical processes locally.
 ![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
-![LOCAL-DWSIM build](https://github.com/gopinath87607/LOCAL-DWSIM/actions/workflows/local-build.yml/badge.svg)
 
 ## Screenshots
 

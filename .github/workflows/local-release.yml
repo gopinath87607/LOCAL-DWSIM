@@ -1,0 +1,70 @@
+name: LOCAL-DWSIM release from artifacts
+
+# Creates a draft release from an existing LOCAL-DWSIM build run without
+# rebuilding the six payloads. Useful when the build succeeded but the release
+# step needs a retry.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: GitHub Actions run ID containing the local-dwsim-* artifacts
+        required: true
+      tag:
+        description: Release tag
+        required: true
+        default: local-v10.4.0
+      version:
+        description: Version shown in the release title
+        required: true
+        default: 10.4.0
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: local-dwsim-*
+          path: artifacts
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag }}"
+          version="${{ inputs.version }}"
+          gh release create "$tag" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "LOCAL-DWSIM $version" \
+            --notes "Self-contained desktop builds of LOCAL-DWSIM $version.
+
+          | Archive | Platform |
+          |---|---|
+          | local-dwsim-$version-win-x64.zip | Windows x64 |
+          | local-dwsim-$version-win-arm64.zip | Windows ARM64 |
+          | local-dwsim-$version-linux-x64.tar.gz | Linux x64 |
+          | local-dwsim-$version-linux-arm64.tar.gz | Linux ARM64 |
+          | local-dwsim-$version-osx-x64.tar.gz | macOS Intel |
+          | local-dwsim-$version-osx-arm64.tar.gz | macOS Apple Silicon |
+
+          Unpack the archive and run DWSIM.UI.Desktop.Avalonia (or the .exe on Windows).
+          The open AI assistant server is included under extenders/AIAssistantFiles/.
+
+          Verify downloads with SHA256SUMS. LOCAL-DWSIM is based on DWSIM by
+          Daniel Wagner O. de Medeiros (DanWBR) and contributors, and is distributed
+          under GPL-3.0. See LICENSE and NOTICE.md."
