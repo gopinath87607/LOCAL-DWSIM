@@ -112,8 +112,9 @@ Voice input uses `arecord` and playback uses `aplay` on Linux. A local voice ser
 - Theme-aware colours for light and dark mode.
 - A redesigned LOCAL-DWSIM welcome screen with a hero, workflow cards, resource chips, recent
   files, samples, the case library and FOSSEE flowsheets.
-- A new LD monogram application icon and splash screen; the LD mark also appears in the start
-  page hero.
+- A new LD monogram application icon and splash screen. The same LD mark identifies the start
+  page hero, the assistant header and welcome badge, the assistant menu icon, the settings
+  window and the assistant web page.
 - A slow orbit animation around the LOCAL-DWSIM mark on the splash screen, the assistant
   header and the assistant welcome badge. Operating systems render `.ico`/taskbar icons
   statically, so the motion lives inside the app.

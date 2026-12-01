@@ -20,6 +20,7 @@ using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material.Icons;
@@ -152,19 +153,13 @@ public sealed class AssistantChatPanel : UserControl
         {
             Width = 30,
             Height = 30,
-            CornerRadius = new CornerRadius(15),
-            Background = Brush("#33ffffff"),
+            CornerRadius = new CornerRadius(8),
+            Background = Brush("#22FFFFFF"),
+            BorderBrush = Brush("#66FFFFFF"),
+            BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new MaterialIcon
-            {
-                Kind = MaterialIconKind.AutoAwesome,
-                Width = 20,
-                Height = 20,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = BrandMark(28)
         };
         var logoOrbit = new Grid
         {
@@ -971,21 +966,13 @@ public sealed class AssistantChatPanel : UserControl
         var stack = new StackPanel { Spacing = 10, Margin = new Thickness(4, 18, 4, 6) };
         var badge = new Border
         {
-            Width = 52,
-            Height = 52,
-            CornerRadius = new CornerRadius(26),
-            Background = AccentGradient(),
+            Width = 56,
+            Height = 56,
+            CornerRadius = new CornerRadius(16),
+            Background = Brushes.Transparent,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new MaterialIcon
-            {
-                Kind = MaterialIconKind.AutoAwesome,
-                Width = 26,
-                Height = 26,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = BrandMark(56)
         };
         var badgeOrbit = new Grid
         {
@@ -2104,7 +2091,8 @@ public sealed class AssistantChatPanel : UserControl
             Width = 600,
             Height = 720,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = PageBrush
+            Background = PageBrush,
+            Icon = IconHelper.GetWindowIcon()
         };
 
         save.Click += async (_, _) =>
@@ -2222,6 +2210,39 @@ public sealed class AssistantChatPanel : UserControl
     // ── helpers ───────────────────────────────────────────────────────────────────────────
 
     private static SolidColorBrush Brush(string hex) => new(Color.Parse(hex));
+
+    private static Bitmap? _brandIcon;
+
+    /// <summary>The LD mark used at the assistant header and welcome badge.</summary>
+    private static Control BrandMark(double size)
+    {
+        try
+        {
+            _brandIcon ??= new Bitmap(global::Avalonia.Platform.AssetLoader.Open(
+                new Uri("avares://DWSIM.UI.Desktop.Avalonia/Assets/local-dwsim.png")));
+            return new Image
+            {
+                Source = _brandIcon,
+                Width = size,
+                Height = size,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+        catch
+        {
+            return new MaterialIcon
+            {
+                Kind = MaterialIconKind.AutoAwesome,
+                Width = size * 0.72,
+                Height = size * 0.72,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+    }
 
     private static LinearGradientBrush AccentGradient()
     {
