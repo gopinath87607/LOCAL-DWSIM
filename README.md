@@ -16,7 +16,12 @@ simulation engine, unit operations, thermodynamics and original user interface b
 LOCAL-DWSIM is distributed under the same licence as DWSIM, the GNU General Public License
 (GPL) Version 3. The original copyright notices and third-party acknowledgements are retained.
 
-See COPYING for more information.
+See [LICENSE](LICENSE) for the full licence and [NOTICE.md](NOTICE.md) for the modification
+notice and attribution. The complete corresponding source is this repository; if you
+redistribute binaries, point recipients here.
+
+LOCAL-DWSIM is not affiliated with, sponsored by, or endorsed by the DWSIM project or its
+author.
 
 ### Supported Operating Systems
 
@@ -27,7 +32,7 @@ See COPYING for more information.
 ## Building
 
 ```
-git clone --recursive https://github.com/DanWBR/dwsim10
+git clone --recursive https://github.com/gopinath87607/LOCAL-DWSIM
 ```
 
 ```

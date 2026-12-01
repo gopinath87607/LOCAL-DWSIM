@@ -32,6 +32,8 @@
 
           <TextBlock Name="LblLicense" FontSize="{DynamicResource FontSizeNormal}" TextWrapping="Wrap" Margin="0,4,0,0"
                      Text="LOCAL-DWSIM is released under the GNU General Public License (GPL) version 3, like the original DWSIM. The author's copyright and all upstream notices are retained." />
+          <TextBlock FontSize="{DynamicResource FontSizeNormal}" TextWrapping="Wrap" Margin="0,4,0,0"
+                     Text="This is a modified version of DWSIM, prepared in 2026. It is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU GPL version 3 for details." />
         </StackPanel>
 
       </Grid>
