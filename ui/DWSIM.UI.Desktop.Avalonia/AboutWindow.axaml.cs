@@ -80,7 +80,7 @@ public partial class AboutWindow : Window
         try
         {
             using var stream = global::Avalonia.Platform.AssetLoader.Open(
-                new Uri("avares://DWSIM.UI.Desktop.Avalonia/Assets/dwsim.ico"));
+                new Uri("avares://DWSIM.UI.Desktop.Avalonia/Assets/local-dwsim.ico"));
 
             Logo.Source = new Bitmap(stream);
         }

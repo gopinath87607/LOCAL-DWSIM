@@ -20,7 +20,7 @@ internal static class IconHelper
     // Cached WindowIcon instance (loaded once, shared by all windows)
     private static WindowIcon? _windowIcon;
 
-    /// <summary>Get the shared DWSIM window icon.</summary>
+    /// <summary>Get the shared LOCAL-DWSIM window icon.</summary>
     public static WindowIcon? GetWindowIcon()
     {
         if (_windowIcon != null) return _windowIcon;
@@ -28,7 +28,7 @@ internal static class IconHelper
         {
             // Try loading from embedded Avalonia resource
             var assets = global::Avalonia.Platform.AssetLoader.Open(
-                new Uri("avares://DWSIM.UI.Desktop.Avalonia/Assets/dwsim.ico"));
+                new Uri("avares://DWSIM.UI.Desktop.Avalonia/Assets/local-dwsim.ico"));
             _windowIcon = new WindowIcon(assets);
         }
         catch
@@ -37,7 +37,7 @@ internal static class IconHelper
             {
                 // Fallback: load from file next to the exe
                 var dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? ".";
-                var path = Path.Combine(dir, "Assets", "dwsim.ico");
+                var path = Path.Combine(dir, "Assets", "local-dwsim.ico");
                 if (File.Exists(path))
                     _windowIcon = new WindowIcon(path);
             }
@@ -46,7 +46,7 @@ internal static class IconHelper
         return _windowIcon;
     }
 
-    /// <summary>Apply the DWSIM icon to a window (safe if asset missing).</summary>
+    /// <summary>Apply the LOCAL-DWSIM icon to a window (safe if asset missing).</summary>
     public static void ApplyWindowIcon(Window window)
     {
         var icon = GetWindowIcon();
