@@ -1,30 +1,21 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dock="using:Dock.Avalonia.Controls"
+        xmlns:material="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="DWSIM.UI.Desktop.Avalonia.MainWindow"
-        Title="DWSIM"
+        Title="LOCAL-DWSIM"
         Width="1440" Height="900"
         WindowStartupLocation="CenterScreen"
         CanResize="True">
 
-  <!-- Button styles (hero, tool) are now global in App.axaml -->
-
+  <!-- Button styles (hero, card, chip) are global in App.axaml -->
   <DockPanel LastChildFill="True">
 
-    <!-- Menu: replaced by the menu of the active simulation while one is open -->
-    <!-- the strip on the right is where a main-window extension puts itself, as the
-         Windows interface does with the assistant -->
+    <!-- Menu: replaced by the menu of the active simulation while one is open.
+         The strip on the right is where main-window extensions put their buttons. -->
     <DockPanel DockPanel.Dock="Top" LastChildFill="True">
       <StackPanel DockPanel.Dock="Right" Name="MenuBarExtensions" Orientation="Horizontal"
-                  Spacing="2" VerticalAlignment="Center" Margin="4,0">
-        <Button Name="BtnSupportPatreon" Classes="link"
-                ToolTip.Tip="Support DWSIM on Patreon (opens patreon.com)">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Text="&#x2764;" VerticalAlignment="Center" />
-            <TextBlock Text="Support DWSIM and become a Patron" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
+                  Spacing="2" VerticalAlignment="Center" Margin="4,0" />
       <ContentControl Name="MenuHost">
         <Menu Name="BaseMenu">
         <MenuItem Header="_File">
@@ -40,152 +31,291 @@
         <MenuItem Header="_Help">
           <MenuItem Header="_User Guide (HTML)"  Name="MenuUserGuide" />
           <Separator />
-          <MenuItem Header="_Support"            Name="MenuHelpSupport" />
           <MenuItem Header="Report a _Bug"       Name="MenuHelpBug" />
-          <MenuItem Header="Go to DWSIM's _Website" Name="MenuHelpWebsite" />
+          <MenuItem Header="Upstream DWSIM _Website" Name="MenuHelpWebsite" />
           <Separator />
-          <MenuItem Header="_About DWSIM..."     Name="MenuAbout" />
+          <MenuItem Header="_About LOCAL-DWSIM..." Name="MenuAbout" />
           </MenuItem>
         </Menu>
       </ContentControl>
     </DockPanel>
 
-    <!-- Bottom container for extension panels (e.g. Support/licensing bar) -->
+    <!-- Bottom container for extension panels. -->
     <StackPanel Name="BottomPane" DockPanel.Dock="Bottom" />
 
     <!-- Body: the welcome screen until a simulation is open, then the document tabs -->
     <Grid>
 
-    <Grid Name="WelcomeHost" ColumnDefinitions="380,3*,2*" Margin="0">
+    <Grid Name="WelcomeHost" ColumnDefinitions="400,3*,2*" Margin="0">
 
-      <!-- Left: "Get Started", the same sections the Windows welcome screen stacks -->
+      <!-- Left: the LOCAL-DWSIM home panel. Original control names are kept so the
+           existing handlers in MainWindow.axaml.cs continue to drive every action. -->
       <ScrollViewer Grid.Column="0"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
-        <Border BorderThickness="0,0,1,0" Padding="20,18">
-          <StackPanel Spacing="18">
+        <StackPanel Spacing="14" Margin="18,16,16,20">
 
-            <TextBlock Text="Welcome to DWSIM!" FontSize="20" FontWeight="Bold" />
-
-            <!-- Process Modeling -->
-            <StackPanel Spacing="4">
-              <TextBlock Text="Process Modeling" Classes="welcomeHeader" />
-              <TextBlock Text="Create or load chemical steady-state or dynamic process models."
-                         Classes="welcomeSubtitle" />
-              <Button Name="LnkNew"          Classes="link" Content="Create New" />
-              <Button Name="LnkNewWizard"    Classes="link" Content="Create New with Wizard" />
-              <Button Name="LnkNewFromDrawing" Classes="link" Content="Create New from PFD or P&amp;ID"
-                      ToolTip.Tip="A new, empty flowsheet built from a process flow diagram or a P&amp;ID read by the AI Assistant." />
-              <Button Name="LnkLoadFile"     Classes="link" Content="Load File" />
-              <Button Name="LnkImportSimulation" Classes="link" Content="Import from Other Simulators"
-                      ToolTip.Tip="A DWSIM flowsheet built from a simulation file of another process simulator." />
-            </StackPanel>
-
-            <!-- Compound creation / data regression -->
-            <StackPanel Spacing="4">
-              <TextBlock Text="User Compound Creation / Data Regression" Classes="welcomeHeader" />
-              <Button Name="LnkNewRegression"  Classes="link" Content="Create New Data Regression Study" />
-              <Button Name="LnkLoadRegression" Classes="link" Content="Load Study from File" />
-              <Button Name="LnkNewCompound"    Classes="link" Content="Create New Compound" />
-              <Button Name="LnkNewSolid"       Classes="link" Content="Quick Create New Solid" />
-              <Button Name="LnkNewBlackOil"    Classes="link" Content="Quick Create New Black Oil" />
-              <Button Name="LnkNewCompoundWiz" Classes="link" Content="Create New (with Wizard)" />
-              <Button Name="LnkDatabaseManager" Classes="link" Content="Manage User Databases..." />
-            </StackPanel>
-
-            <!-- Documentation -->
-            <StackPanel Spacing="4">
-              <TextBlock Text="Documentation" Classes="welcomeHeader" />
-              <Button Name="LnkGuideHtml"  Classes="link" Content="User Guide (HTML)" />
-              <Button Name="LnkGuidePdf"   Classes="link" Content="User Guide (PDF)" />
-              <Button Name="LnkTutorials"  Classes="link" Content="Online Tutorials" />
-              <Button Name="LnkLearning"   Classes="link" Content="Learning Resources" />
-              <Button Name="LnkPublications" Classes="link" Content="View Publications" />
-              <Button Name="LnkApiDocs"    Classes="link" Content="API Documentation" />
-            </StackPanel>
-
-            <!-- Support -->
-            <StackPanel Spacing="4">
-              <TextBlock Text="Support/Sponsor" Classes="welcomeHeader" />
-              <TextBlock Text="Support/Sponsor open-source DWSIM development activities."
-                         Classes="welcomeSubtitle" />
-              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
-                <Button Name="BtnSponsorGitHub" Classes="tool" Content="GitHub Sponsors" />
-                <Button Name="BtnSponsorPatreon" Classes="tool" Content="Patreon" />
-                <Button Name="BtnSponsorCoffee" Classes="tool" Content="Buy Me a Coffee" />
+          <Border Classes="welcomeHero">
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Width="36" Height="36" CornerRadius="18" Background="#33FFFFFF"
+                        VerticalAlignment="Center">
+                  <material:MaterialIcon Kind="AutoAwesome" Width="20" Height="20" Foreground="White"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="LOCAL-DWSIM" Classes="welcomeHeroTitle" />
+                  <TextBlock Text="Local process simulation, modeling and optimization"
+                             FontSize="11" Foreground="#DDE9FF" TextWrapping="Wrap" />
+                </StackPanel>
               </StackPanel>
+              <TextBlock Classes="welcomeHeroText"
+                         Text="Build, solve and explore chemical processes — with a local AI assistant beside the canvas." />
+              <TextBlock Text="Based on DWSIM, created by Daniel Wagner O. de Medeiros (DanWBR) and contributors · GPL-3.0"
+                         FontSize="10" Foreground="#DDE9FF" TextWrapping="Wrap" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Name="LnkNew" Classes="heroPrimary">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <material:MaterialIcon Kind="Plus" Width="14" Height="14"
+                                          Foreground="{Binding $parent[Button].Foreground}" />
+                    <TextBlock Text="New simulation" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="LnkLoadFile" Classes="heroSecondary">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <material:MaterialIcon Kind="Folder" Width="14" Height="14"
+                                          Foreground="{Binding $parent[Button].Foreground}" />
+                    <TextBlock Text="Open file" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="LnkNewWizard" Classes="heroSecondary">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <material:MaterialIcon Kind="Flash" Width="14" Height="14"
+                                          Foreground="{Binding $parent[Button].Foreground}" />
+                    <TextBlock Text="Setup wizard" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </WrapPanel>
             </StackPanel>
+          </Border>
 
-            <!-- Preferences / about, which the Windows screen keeps on its toolbar -->
-            <StackPanel Spacing="4">
-              <TextBlock Text="Application" Classes="welcomeHeader" />
-              <Button Name="BtnSettings" Classes="tool" Content="Preferences" />
-              <Button Name="BtnAbout"    Classes="tool" Content="About DWSIM" />
+          <Border Classes="welcomeCard">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,2">
+                <material:MaterialIcon Kind="Play" Width="16" Height="16"
+                                      Foreground="{DynamicResource LinkForeground}" />
+                <TextBlock Text="Start modeling" Classes="welcomeCardTitle" />
+              </StackPanel>
+              <Button Name="LnkNewFromDrawing" Classes="cardLink">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <material:MaterialIcon Kind="FileDocument" Width="18" Height="18"
+                                        Foreground="{DynamicResource LinkForeground}"
+                                        VerticalAlignment="Center" />
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="From a PFD or P&amp;ID" FontWeight="SemiBold" />
+                    <TextBlock Text="Let the assistant read a process drawing"
+                               Classes="creditText" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+              <Button Name="LnkImportSimulation" Classes="cardLink">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <material:MaterialIcon Kind="Download" Width="18" Height="18"
+                                        Foreground="{DynamicResource LinkForeground}"
+                                        VerticalAlignment="Center" />
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="Import a simulation" FontWeight="SemiBold" />
+                    <TextBlock Text="Bring a flowsheet from another process simulator"
+                               Classes="creditText" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
             </StackPanel>
+          </Border>
 
-          </StackPanel>
-        </Border>
+          <Border Classes="welcomeCard">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,2">
+                <material:MaterialIcon Kind="Flask" Width="16" Height="16"
+                                      Foreground="{DynamicResource LinkForeground}" />
+                <TextBlock Text="Compounds &amp; data" Classes="welcomeCardTitle" />
+              </StackPanel>
+              <Button Name="LnkNewCompound" Classes="cardLink">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <material:MaterialIcon Kind="Pencil" Width="18" Height="18"
+                                        Foreground="{DynamicResource LinkForeground}"
+                                        VerticalAlignment="Center" />
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="Create a compound" FontWeight="SemiBold" />
+                    <TextBlock Text="Start from the essential constants" Classes="creditText" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+              <Button Name="LnkNewCompoundWiz" Classes="cardLink">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <material:MaterialIcon Kind="Flash" Width="18" Height="18"
+                                        Foreground="{DynamicResource LinkForeground}"
+                                        VerticalAlignment="Center" />
+                  <TextBlock Text="Create with the compound wizard" FontWeight="SemiBold"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Name="LnkNewRegression" Classes="cardLink">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <material:MaterialIcon Kind="ChartBar" Width="18" Height="18"
+                                        Foreground="{DynamicResource LinkForeground}"
+                                        VerticalAlignment="Center" />
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="Data regression study" FontWeight="SemiBold" />
+                    <TextBlock Text="Fit model parameters to measured data"
+                               Classes="creditText" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+              <Button Name="LnkLoadRegression" Classes="cardLink">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <material:MaterialIcon Kind="Folder" Width="18" Height="18"
+                                        Foreground="{DynamicResource LinkForeground}"
+                                        VerticalAlignment="Center" />
+                  <TextBlock Text="Load a regression study" FontWeight="SemiBold"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Name="LnkNewSolid" Classes="resourceChip" Content="Quick solid" />
+                <Button Name="LnkNewBlackOil" Classes="resourceChip" Content="Quick black oil" />
+                <Button Name="LnkDatabaseManager" Classes="resourceChip" Content="User databases…" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="welcomeCard">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,2">
+                <material:MaterialIcon Kind="BookOpen" Width="16" Height="16"
+                                      Foreground="{DynamicResource LinkForeground}" />
+                <TextBlock Text="Learn &amp; reference" Classes="welcomeCardTitle" />
+              </StackPanel>
+              <TextBlock Classes="creditText"
+                         Text="Guides, tutorials and the API reference for the engine under the hood." />
+              <WrapPanel Orientation="Horizontal">
+                <Button Name="LnkGuideHtml" Classes="resourceChip" Content="User guide (HTML)" />
+                <Button Name="LnkGuidePdf" Classes="resourceChip" Content="User guide (PDF)" />
+                <Button Name="LnkTutorials" Classes="resourceChip" Content="Tutorials" />
+                <Button Name="LnkLearning" Classes="resourceChip" Content="Learning resources" />
+                <Button Name="LnkPublications" Classes="resourceChip" Content="Publications" />
+                <Button Name="LnkApiDocs" Classes="resourceChip" Content="API docs" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="welcomeFooter">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <material:MaterialIcon Kind="Information" Width="14" Height="14"
+                                      Foreground="{DynamicResource LinkForeground}"
+                                      VerticalAlignment="Center" />
+                <TextBlock Text="Credits" Classes="welcomeCardTitle" />
+              </StackPanel>
+              <TextBlock Classes="creditText"
+                         Text="LOCAL-DWSIM is based on DWSIM, the open-source process simulator created by Daniel Wagner O. de Medeiros (DanWBR) and contributors." />
+              <TextBlock Classes="creditText"
+                         Text="GPL-3.0 · original copyright notices, licenses and third-party acknowledgements are retained." />
+              <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Name="BtnSettings" Classes="resourceChip" Content="Preferences" />
+                <Button Name="BtnAbout" Classes="resourceChip" Content="About &amp; credits" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+        </StackPanel>
       </ScrollViewer>
 
-      <!-- Right: recent files, samples and the FOSSEE flowsheets -->
+      <!-- Centre: recent files, samples and community flowsheets -->
       <TabControl Name="WelcomeTabs" Grid.Column="1" TabStripPlacement="Top" Margin="0">
 
-        <TabItem Header="Recent Files">
-          <DockPanel Margin="16">
-            <TextBlock DockPanel.Dock="Top"
-                       Text="Recent Simulations"
-                       FontWeight="SemiBold"
-                       FontSize="{DynamicResource FontSizeNormal}"
-                       Margin="0,0,0,10" />
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <material:MaterialIcon Kind="History" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Recent" VerticalAlignment="Center" />
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel Margin="20">
+            <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,12">
+              <TextBlock Text="Continue where you left off" FontWeight="SemiBold"
+                         FontSize="{DynamicResource FontSizeNormal}" />
+              <TextBlock Classes="welcomeSubtitle"
+                         Text="Double-click a recent simulation to reopen it. Files stay where you saved them." />
+            </StackPanel>
             <ListBox Name="RecentFilesList"
                      SelectionMode="Single"
-                     CornerRadius="4"
+                     CornerRadius="10"
                      BorderThickness="1" />
           </DockPanel>
         </TabItem>
 
-        <TabItem Header="Samples">
-          <DockPanel Margin="16">
-            <TextBlock DockPanel.Dock="Top"
-                       Text="Sample Simulations"
-                       FontWeight="SemiBold"
-                       FontSize="{DynamicResource FontSizeNormal}"
-                       Margin="0,0,0,10" />
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <material:MaterialIcon Kind="Flask" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Samples" VerticalAlignment="Center" />
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel Margin="20">
+            <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,12">
+              <TextBlock Text="Sample simulations" FontWeight="SemiBold"
+                         FontSize="{DynamicResource FontSizeNormal}" />
+              <TextBlock Classes="welcomeSubtitle"
+                         Text="Small, ready-to-run flowsheets for learning the workspace and the solver." />
+            </StackPanel>
             <ListBox Name="SamplesList"
-                     CornerRadius="4"
+                     CornerRadius="10"
                      BorderThickness="1" />
           </DockPanel>
         </TabItem>
 
-        <TabItem Header="Case Library">
-          <DockPanel Margin="16">
-            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
-              <TextBlock Text="DWSIM Case Library" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeNormal}" />
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <material:MaterialIcon Kind="BookOpen" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="Case library" VerticalAlignment="Center" />
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel Margin="20">
+            <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+              <TextBlock Text="Case library" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeNormal}" />
               <TextBlock TextWrapping="Wrap" Classes="welcomeSubtitle"
                          Text="A community library of real industrial process cases modeled in DWSIM: crude distillation, hydrotreating, gas processing, separations and more. Double-click a case to download and open it." />
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Name="BtnCaseLibraryRepo"    Classes="tool" Content="Browse Repository" />
-                <Button Name="BtnCaseLibraryContribute" Classes="tool" Content="Contribute a Case" />
+                <Button Name="BtnCaseLibraryRepo" Classes="tool" Content="Browse repository" />
+                <Button Name="BtnCaseLibraryContribute" Classes="tool" Content="Contribute a case" />
               </StackPanel>
-              <TextBlock Text="Available Cases" FontWeight="SemiBold" Margin="0,6,0,0" />
+              <TextBlock Text="Available cases" FontWeight="SemiBold" Margin="0,6,0,0" />
             </StackPanel>
-            <ListBox Name="CaseLibraryList" CornerRadius="4" BorderThickness="1" />
+            <ListBox Name="CaseLibraryList" CornerRadius="10" BorderThickness="1" />
           </DockPanel>
         </TabItem>
 
-        <TabItem Header="FOSSEE Flowsheets">
-          <DockPanel Margin="16">
-            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
-              <TextBlock Text="About the Project" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeNormal}" />
-              <TextBlock TextWrapping="Wrap" Classes="welcomeSubtitle"
-                         Text="FOSSEE, IIT Bombay, invites chemical engineering students, faculty and practitioners to the flowsheeting project using DWSIM. We want you to convert existing flowsheets into DWSIM and get honoraria and certificates." />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Name="BtnFosseeProject" Classes="tool" Content="Flowsheeting Project" />
-                <Button Name="BtnFosseeSite"    Classes="tool" Content="FOSSEE Website" />
-              </StackPanel>
-              <TextBlock Text="Completed Flowsheets" FontWeight="SemiBold" Margin="0,6,0,0" />
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <material:MaterialIcon Kind="Web" Width="14" Height="14" VerticalAlignment="Center" />
+              <TextBlock Text="FOSSEE" VerticalAlignment="Center" />
             </StackPanel>
-            <ListBox Name="FosseeList" CornerRadius="4" BorderThickness="1" />
+          </TabItem.Header>
+          <DockPanel Margin="20">
+            <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+              <TextBlock Text="FOSSEE flowsheet project" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeNormal}" />
+              <TextBlock TextWrapping="Wrap" Classes="welcomeSubtitle"
+                         Text="FOSSEE, IIT Bombay, invites chemical engineering students, faculty and practitioners to the flowsheeting project using DWSIM. Convert existing flowsheets into DWSIM and get honoraria and certificates." />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Name="BtnFosseeProject" Classes="tool" Content="Flowsheeting project" />
+                <Button Name="BtnFosseeSite" Classes="tool" Content="FOSSEE website" />
+              </StackPanel>
+              <TextBlock Text="Completed flowsheets" FontWeight="SemiBold" Margin="0,6,0,0" />
+            </StackPanel>
+            <ListBox Name="FosseeList" CornerRadius="10" BorderThickness="1" />
           </DockPanel>
         </TabItem>
 

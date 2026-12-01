@@ -1,7 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="DWSIM.UI.Desktop.Avalonia.SplashWindow"
-        Title="DWSIM"
+        Title="LOCAL-DWSIM"
         Width="1088" Height="509"
         WindowStartupLocation="CenterScreen"
         CanResize="False"
@@ -20,6 +20,14 @@
     <!-- Overlaid text using Canvas for absolute positioning -->
     <Canvas>
 
+      <!-- LOCAL-DWSIM wordmark over the original splash art -->
+      <TextBlock Name="LblBrand"
+                 Canvas.Left="260" Canvas.Top="62"
+                 FontWeight="Bold"
+                 FontSize="22"
+                 Foreground="#0D72A6"
+                 Text="LOCAL-DWSIM" />
+
       <!-- Version string -->
       <TextBlock Name="LblVersion"
                  Canvas.Left="260" Canvas.Top="100"
@@ -34,10 +42,10 @@
                  TextWrapping="Wrap"
                  Foreground="#0D72A6"
                  FontSize="{DynamicResource FontSizeSmall}"
-                 Text="This software is released under the terms of the GNU General Public License (GPL) version 3. See specific licenses for external components on the 'About' box." />
+                 Text="Based on DWSIM, created by Daniel Wagner O. de Medeiros (DanWBR) and contributors. Released under the GNU General Public License (GPL) version 3; see the About box for third-party licences." />
 
-      <!-- Patrons / Sponsors -->
-      <TextBlock Name="LblPatrons"
+      <!-- Credit to the original project -->
+      <TextBlock Name="LblCredit"
                  Canvas.Left="260" Canvas.Top="160"
                  Width="700" MaxHeight="260"
                  VerticalAlignment="Top"

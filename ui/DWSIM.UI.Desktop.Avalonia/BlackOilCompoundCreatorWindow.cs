@@ -271,7 +271,7 @@ public sealed class BlackOilCompoundCreatorWindow : Window
             File.WriteAllText(path, JsonConvert.SerializeObject(compound, Formatting.Indented));
             _tbOutput.Text = path;
 
-            _status.Text = "Saved to " + path + ". Restart DWSIM and select the Black Oil property package to use it.";
+            _status.Text = "Saved to " + path + ". Restart LOCAL-DWSIM and select the Black Oil property package to use it.";
             _flowsheet?.ShowMessage("Black-oil compound saved to " + path + ".", IFlowsheet.MessageType.Information);
         }
         catch (Exception ex)
@@ -299,7 +299,7 @@ public sealed class BlackOilCompoundCreatorWindow : Window
             DefaultExtension = "json",
             FileTypeChoices = new[]
             {
-                new FilePickerFileType("DWSIM Compound JSON") { Patterns = new[] { "*.json" } }
+                new FilePickerFileType("Compound JSON") { Patterns = new[] { "*.json" } }
             }
         });
 

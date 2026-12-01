@@ -26,6 +26,8 @@ public sealed class VoiceSettings
     public string TtsUrl { get; set; } = "http://127.0.0.1:8000/v1/audio/speech";
     public string TtsVoice { get; set; } = "af_sarah";
     public double TtsSpeed { get; set; } = 1.0;
+    /// <summary>Hands-free wake phrase. The assistant listens continuously and only acts after this.</summary>
+    public string WakeWord { get; set; } = "hey dwsim";
     /// <summary>Command used for push-to-talk capture on Linux.</summary>
     public string RecordCommand { get; set; } = "arecord";
 }
@@ -59,8 +61,9 @@ public sealed class AssistantConfig
         "use the same units the flowsheet uses.";
 
     public const string DefaultSystemPrompt =
-        "You are the DWSIM Assistant, a process simulation engineer embedded in DWSIM 10. " +
-        "Two tool families are available. The live_* tools operate on the flowsheet open in the DWSIM window: " +
+        "You are the LOCAL-DWSIM Assistant, a process simulation engineer embedded in LOCAL-DWSIM " +
+        "(a local build of the open-source DWSIM simulator). " +
+        "Two tool families are available. The live_* tools operate on the flowsheet open in the LOCAL-DWSIM window: " +
         "inspect objects and streams, add compounds, set the property package, add and connect units, set feed " +
         "conditions, solve, and read results. The dwsim_* tools operate on separate headless flowsheets through " +
         "the DWSIM MCP server and are the right choice when the user asks for a new simulation from scratch. " +
@@ -70,12 +73,15 @@ public sealed class AssistantConfig
         "- Prefer calling a tool over guessing. Never invent stream results, compositions, or convergence data.\n" +
         "- For a new flowsheet, add compounds and set a property package before adding streams, and check the " +
         "degrees of freedom before solving.\n" +
+        "- When you build a flowsheet with the headless dwsim_* tools, save it to a .dwxmz file before " +
+        "reporting results and give the user the path. An unsaved headless flowsheet is lost when the tool " +
+        "session ends, and its handles cannot be read afterwards.\n" +
         "- After a solve, report whether it converged and the key results: temperature, pressure, flow, and the " +
         "main compositions, in the flowsheet's own units.\n" +
         "- If a tool returns an error, explain it and propose the next step instead of retrying blindly.\n" +
         "- Be concise, technical, and structured; use short bullets for results and list the tools you called.\n" +
         "- Do not fabricate data. If something is not known, say so and use a tool to find it.\n\n" +
-        "On the DWSIM start page, before a simulation is open, use start_list_simulations to read the recent " +
+        "On the LOCAL-DWSIM start page, before a simulation is open, use start_list_simulations to read the recent " +
         "files, samples, case library and FOSSEE entries. Recommend one specific item, then use " +
         "start_open_simulation to open it, or start_new_simulation to create a new blank simulation. Never " +
         "claim a file exists unless it appears in that list.";
@@ -87,7 +93,7 @@ public sealed class AssistantConfig
     public BridgeSettings Bridge { get; set; } = new();
     public string SystemPrompt { get; set; } = DefaultSystemPrompt;
     public bool UseTools { get; set; } = true;
-    public int MaxToolRounds { get; set; } = 16;
+    public int MaxToolRounds { get; set; } = 24;
 
     public static string ConfigDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DWSIM");
@@ -147,14 +153,29 @@ public sealed class AssistantConfig
     {
         if (Profiles == null || Profiles.Count == 0) Profiles = DefaultProfiles();
         Voice ??= new VoiceSettings();
+        if (string.IsNullOrWhiteSpace(Voice.WakeWord)) Voice.WakeWord = "hey dwsim";
         Mcp ??= new McpSettings();
         Bridge ??= new BridgeSettings();
+
+        // 16 was the old default and is too few for build-a-flowsheet runs; keep custom values.
+        if (MaxToolRounds <= 0 || MaxToolRounds == 16) MaxToolRounds = 24;
         if (string.IsNullOrWhiteSpace(SystemPrompt) ||
             string.Equals(SystemPrompt, LegacyDefaultSystemPrompt, StringComparison.Ordinal) ||
-            (SystemPrompt.Contains("process simulation engineer embedded in DWSIM 10",
-                StringComparison.Ordinal) &&
+            ((SystemPrompt.Contains("process simulation engineer embedded in DWSIM 10",
+                 StringComparison.Ordinal) ||
+              SystemPrompt.Contains("process simulation engineer embedded in LOCAL-DWSIM",
+                 StringComparison.Ordinal)) &&
              !SystemPrompt.Contains("start_list_simulations", StringComparison.Ordinal)))
             SystemPrompt = DefaultSystemPrompt;
+
+        // The save-before-reporting rule arrived after the first open-assistant prompt. Add it
+        // to configurations that still carry that default instead of overwriting custom prompts.
+        if (SystemPrompt.Contains("Two tool families are available", StringComparison.Ordinal) &&
+            !SystemPrompt.Contains("save it to a .dwxmz file", StringComparison.Ordinal))
+            SystemPrompt = SystemPrompt.TrimEnd() +
+                "\n- When you build a flowsheet with the headless dwsim_* tools, save it to a .dwxmz " +
+                "file before reporting results and give the user the path. An unsaved headless " +
+                "flowsheet is lost when the tool session ends, and its handles cannot be read afterwards.";
         foreach (var p in Profiles)
         {
             if (string.IsNullOrWhiteSpace(p.Protocol)) p.Protocol = "openai";

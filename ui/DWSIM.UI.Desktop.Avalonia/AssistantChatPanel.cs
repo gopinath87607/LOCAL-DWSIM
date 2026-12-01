@@ -4,9 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -19,32 +21,34 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material.Icons;
+using Material.Icons.Avalonia;
 
 namespace DWSIM.UI.Desktop.Avalonia;
 
 /// <summary>
-/// Native side panel for the DWSIM Assistant. It talks to the local open assistant server
+/// Native side panel for the LOCAL-DWSIM Assistant. It talks to the local open assistant server
 /// (tools/DWSIM.Assistant) over the same HTTP/SSE API the browser page used, so no WebView or
 /// WebKitGTK is involved.
 /// </summary>
 public sealed class AssistantChatPanel : UserControl
 {
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
-    private static readonly SolidColorBrush PageBrush = Brush("#f7f9fd");
-    private static readonly SolidColorBrush PanelBrush = Brush("#eef2f8");
-    private static readonly SolidColorBrush BorderBrush = Brush("#e2e8f0");
-    private static readonly SolidColorBrush TextBrush = Brush("#1e293b");
-    private static readonly SolidColorBrush MutedBrush = Brush("#64748b");
-    private static readonly SolidColorBrush UserBrush = Brush("#e3edff");
-    private static readonly SolidColorBrush AssistantBrush = Brush("#ffffff");
-    private static readonly SolidColorBrush AccentBrush = Brush("#3b6fe0");
-    private static readonly SolidColorBrush Accent2Brush = Brush("#7a5cf0");
-    private static readonly SolidColorBrush HoverBrush = Brush("#e6edf9");
-    private static readonly SolidColorBrush OkBrush = Brush("#1f9d6b");
-    private static readonly SolidColorBrush WarnBrush = Brush("#b7791f");
-    private static readonly SolidColorBrush DangerBrush = Brush("#d9534f");
-    private static readonly SolidColorBrush ToolBrush = Brush("#fffbeb");
-    private static readonly SolidColorBrush OnAccentBrush = Brush("#e8eeff");
+    private static readonly SolidColorBrush PageBrush = Brush("#FAFAFC");
+    private static readonly SolidColorBrush PanelBrush = Brush("#F1F3F8");
+    private static readonly SolidColorBrush BorderBrush = Brush("#DADCE5");
+    private static readonly SolidColorBrush TextBrush = Brush("#1F1F1F");
+    private static readonly SolidColorBrush MutedBrush = Brush("#5F6368");
+    private static readonly SolidColorBrush UserBrush = Brush("#D3E3FD");
+    private static readonly SolidColorBrush AssistantBrush = Brush("#FFFFFF");
+    private static readonly SolidColorBrush AccentBrush = Brush("#1A73E8");
+    private static readonly SolidColorBrush Accent2Brush = Brush("#0B57D0");
+    private static readonly SolidColorBrush HoverBrush = Brush("#E8F0FE");
+    private static readonly SolidColorBrush OkBrush = Brush("#1E8E3E");
+    private static readonly SolidColorBrush WarnBrush = Brush("#B06000");
+    private static readonly SolidColorBrush DangerBrush = Brush("#B3261E");
+    private static readonly SolidColorBrush ToolBrush = Brush("#FEF7E0");
+    private static readonly SolidColorBrush OnAccentBrush = Brush("#E8F0FE");
     private static readonly BoxShadows SoftShadow = new(new BoxShadow
     {
         OffsetX = 0,
@@ -74,6 +78,36 @@ public sealed class AssistantChatPanel : UserControl
     private readonly List<ChatTurn> _history = new();
     private readonly Dictionary<string, ToolCard> _toolCards = new();
     private readonly DispatcherTimer _statusTimer;
+    private ToggleButton _liveToggle;
+    private bool _liveMode;
+    private static bool _liveModePreferred =
+        Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_LIVE") == "1";
+
+    private ToggleButton? _handsFreeToggle;
+    private TextBlock? _handsFreeStatus;
+    private HandsFreeVoiceController? _voiceController;
+    private DispatcherTimer? _handsFreeTimer;
+    private bool _handsFree;
+    private bool _keepHandsFreePreference;
+    private bool _voiceProcessing;
+    private bool _speaking;
+    private Process? _speakProcess;
+    private DateTime _awakeUntil = DateTime.MinValue;
+    private DateTime _handsFreeHoldUntil = DateTime.MinValue;
+    private string _wakeWord = "hey dwsim";
+    private Regex _wakeRegex = BuildWakeRegex("hey dwsim");
+    private static readonly Regex GreetingWake =
+        new(@"^\s*(?:hey|hi|okay|ok|hello)\b[\s,.:;!\-]*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static bool _handsFreePreferred =
+        Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_HANDSFREE") == "1";
+    private static readonly bool HandsFreeDebug =
+        Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_HANDSFREE_DEBUG") == "1";
+    private static readonly string? HandsFreeSelfTest =
+        Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_HANDSFREE_SELFTEST");
+    private static readonly bool HandsFreeSelfTestOnly =
+        Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_HANDSFREE_SELFTEST_ONLY") == "1";
+    private static bool _handsFreeSelfTestScheduled;
+    private static AssistantChatPanel? _handsFreeOwner;
 
     private CancellationTokenSource _turnCancellation;
     private SelectableTextBlock _currentAssistantBlock;
@@ -81,8 +115,15 @@ public sealed class AssistantChatPanel : UserControl
     private bool _streaming;
     private string _recordingId;
     private string _lastAssistantText = "";
+    private bool _turnNoticeShown;
     private int _profileIndex;
-    private Border _thinkingBubble;
+    private Expander _thinkingBubble;
+    private TextBlock _thinkingText;
+    private ScrollViewer _thinkingScroll;
+    private readonly StringBuilder _currentThinking = new();
+    private readonly StringBuilder _turnThinking = new();
+    private readonly StringBuilder _turnToolContext = new();
+    private long _storeRevision;
     private bool _sessionSent;
 
     public AssistantChatPanel(
@@ -97,6 +138,7 @@ public sealed class AssistantChatPanel : UserControl
         _shellUrl = shellUrl;
         _shellToken = shellToken;
         _startPage = startPage;
+        _liveMode = !_startPage && _liveModePreferred;
 
         Background = PageBrush;
         var root = new Grid
@@ -112,10 +154,11 @@ public sealed class AssistantChatPanel : UserControl
             CornerRadius = new CornerRadius(17),
             Background = Brush("#33ffffff"),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
+            Child = new MaterialIcon
             {
-                Text = "✦",
-                FontSize = 18,
+                Kind = MaterialIconKind.AutoAwesome,
+                Width = 20,
+                Height = 20,
                 Foreground = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
@@ -124,7 +167,7 @@ public sealed class AssistantChatPanel : UserControl
         var headerText = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         headerText.Children.Add(new TextBlock
         {
-            Text = "DWSIM Assistant",
+            Text = "LOCAL-DWSIM Assistant",
             FontSize = 16,
             FontWeight = FontWeight.SemiBold,
             Foreground = Brushes.White
@@ -147,15 +190,9 @@ public sealed class AssistantChatPanel : UserControl
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center
         };
-        var newChatButton = SmallButton("+", (_, _) => NewChat(), true);
-        ToolTip.SetTip(newChatButton, "New chat");
-        headerButtons.Children.Add(newChatButton);
-        var copyButton = SmallButton("Copy", (_, _) => CopyAllAsync(), true);
-        ToolTip.SetTip(copyButton, "Copy the whole conversation");
-        headerButtons.Children.Add(copyButton);
-        var settingsButton = SmallButton("⚙", (_, _) => OpenSettingsAsync(), true);
-        ToolTip.SetTip(settingsButton, "Settings");
-        headerButtons.Children.Add(settingsButton);
+        headerButtons.Children.Add(HeaderIconButton(MaterialIconKind.Add, "New chat", NewChat));
+        headerButtons.Children.Add(HeaderIconButton(MaterialIconKind.ContentCopy, "Copy the whole conversation", () => _ = CopyAllAsync()));
+        headerButtons.Children.Add(HeaderIconButton(MaterialIconKind.Settings, "Settings", () => _ = OpenSettingsAsync()));
 
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         header.Children.Add(headerLeft);
@@ -207,19 +244,100 @@ public sealed class AssistantChatPanel : UserControl
             VerticalAlignment = VerticalAlignment.Center
         });
         profileStack.Children.Add(_profileBox);
-        profileRow.Children.Add(profileStack);
-        var statusRow = new StackPanel
+
+        var modeRow = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        if (!_startPage)
+        {
+            _liveToggle = new ToggleButton
+            {
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 4,
+                    Children =
+                    {
+                        new MaterialIcon
+                        {
+                            Kind = MaterialIconKind.Eye,
+                            Width = 13,
+                            Height = 13,
+                            VerticalAlignment = VerticalAlignment.Center
+                        },
+                        new TextBlock { Text = "Live", FontSize = 10, VerticalAlignment = VerticalAlignment.Center }
+                    }
+                },
+                IsChecked = _liveMode,
+                Padding = new Thickness(8, 3),
+                MinHeight = 0,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = PageBrush,
+                BorderBrush = BorderBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12)
+            };
+            ToolTip.SetTip(_liveToggle, "Live edit: the assistant works on the open flowsheet canvas; headless tools are disabled");
+            _liveToggle.Checked += (_, _) => SetLiveMode(true);
+            _liveToggle.Unchecked += (_, _) => SetLiveMode(false);
+            modeRow.Children.Add(_liveToggle);
+        }
+
+        if (!_startPage)
+        {
+            _handsFreeToggle = new ToggleButton
+            {
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 4,
+                    Children =
+                    {
+                        new MaterialIcon
+                        {
+                            Kind = MaterialIconKind.Headphones,
+                            Width = 13,
+                            Height = 13,
+                            VerticalAlignment = VerticalAlignment.Center
+                        },
+                        new TextBlock { Text = "Hands-free", FontSize = 10, VerticalAlignment = VerticalAlignment.Center }
+                    }
+                },
+                IsChecked = _handsFreePreferred,
+                Padding = new Thickness(8, 3),
+                MinHeight = 0,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = PageBrush,
+                BorderBrush = BorderBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12)
+            };
+            ToolTip.SetTip(_handsFreeToggle, "Hands-free: say the wake word, speak, and the reply is spoken back");
+            _handsFreeToggle.Checked += (_, _) => SetHandsFree(true);
+            _handsFreeToggle.Unchecked += (_, _) => SetHandsFree(false);
+            modeRow.Children.Add(_handsFreeToggle);
+        }
+
+        profileRow.Children.Add(profileStack);
+        if (modeRow.Children.Count > 0) profileRow.Children.Add(modeRow);
+        var statusRow = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Left
         };
         _mcpStatus = StatusPill("MCP: …");
         _liveStatus = StatusPill("Flowsheet: …");
         _voiceStatus = StatusPill("Voice: …");
+        _handsFreeStatus = StatusPill("Hands-free: off");
+        _handsFreeStatus.IsVisible = false;
         statusRow.Children.Add(_mcpStatus);
         statusRow.Children.Add(_liveStatus);
         statusRow.Children.Add(_voiceStatus);
+        statusRow.Children.Add(_handsFreeStatus);
         profileRow.Children.Add(statusRow);
 
         var profileBorder = new Border
@@ -241,12 +359,11 @@ public sealed class AssistantChatPanel : UserControl
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Background = PageBrush
         };
-        AddWelcome();
+        RestoreHistory();
         Grid.SetRow(_scroll, 3);
         root.Children.Add(_scroll);
-
         // ── composer ──────────────────────────────────────────────────────────────────────
-        _micButton = IconButton("\U0001F3A4", "Push to talk", ToggleMicAsync);
+        _micButton = IconButton(MaterialIconKind.Microphone, "Push to talk", ToggleMicAsync);
         _input = new TextBox
         {
             AcceptsReturn = true,
@@ -259,19 +376,37 @@ public sealed class AssistantChatPanel : UserControl
             Foreground = TextBrush,
             VerticalContentAlignment = VerticalAlignment.Top
         };
-        _input.KeyDown += async (_, e) =>
+        // Tunnel the handler so Enter is intercepted before the TextBox's own key handling
+        // inserts a newline (its class handler runs before bubbling instance handlers).
+        _input.AddHandler(InputElement.KeyDownEvent, async (_, e) =>
         {
             if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
                 e.Handled = true;
                 await SendAsync();
             }
-        };
+        }, RoutingStrategies.Tunnel);
         _stopButton = SmallButton("Stop", (_, _) => StopStreaming());
         _stopButton.IsVisible = false;
         _sendButton = new Button
         {
-            Content = "Send",
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    new MaterialIcon
+                    {
+                        Kind = MaterialIconKind.Send,
+                        Width = 16,
+                        Height = 16,
+                        Foreground = Brushes.White,
+                        VerticalAlignment = VerticalAlignment.Center
+                    },
+                    new TextBlock { Text = "Send", VerticalAlignment = VerticalAlignment.Center }
+                }
+            },
             Background = AccentBrush,
             Foreground = Brushes.White,
             BorderBrush = AccentBrush,
@@ -328,11 +463,31 @@ public sealed class AssistantChatPanel : UserControl
         _statusTimer.Tick += async (_, _) => await RefreshStatusAsync();
         _statusTimer.Start();
 
-        AttachedToVisualTree += (_, _) => _ = InitializeAsync();
+        _handsFreeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _handsFreeTimer.Tick += (_, _) => UpdateHandsFreeStatus();
+
+        AttachedToVisualTree += (_, _) =>
+        {
+            SyncHistoryFromStore();
+            if (_handsFreeToggle?.IsChecked == true && !_handsFree) SetHandsFree(true);
+            _ = LoadWakeWordAsync();
+            _ = InitializeAsync();
+        };
         DetachedFromVisualTree += (_, _) =>
         {
             _turnCancellation?.Cancel();
             _statusTimer.Stop();
+            _handsFreeTimer?.Stop();
+            _keepHandsFreePreference = true;
+            try
+            {
+                if (_handsFreeToggle?.IsChecked == true) _handsFreeToggle.IsChecked = false;
+                else if (_handsFree) SetHandsFree(false);
+            }
+            finally
+            {
+                _keepHandsFreePreference = false;
+            }
         };
     }
 
@@ -441,6 +596,17 @@ public sealed class AssistantChatPanel : UserControl
         }
     }
 
+    // ── live edit mode ───────────────────────────────────────────────────────────────────
+
+    private void SetLiveMode(bool on)
+    {
+        _liveMode = on;
+        _liveModePreferred = on;
+        // The open flowsheet canvas is the live view. Live mode only changes how the
+        // assistant works (live_* tools, headless tools disabled, expanded tool cards);
+        // it does not open a second, read-only canvas window.
+    }
+
     // ── chat ──────────────────────────────────────────────────────────────────────────────
 
     private async Task SendAsync()
@@ -452,24 +618,44 @@ public sealed class AssistantChatPanel : UserControl
         _input.Text = "";
         AddUserMessage(text);
         _history.Add(new ChatTurn("user", text));
+        _storeRevision = AssistantChatStore.Add(new AssistantChatEntry { Role = "user", Content = text });
 
         _streaming = true;
         _assistantText = "";
         _currentAssistantBlock = null;
         _toolCards.Clear();
+        _currentThinking.Clear();
+        _turnThinking.Clear();
+        _turnToolContext.Clear();
+        _turnNoticeShown = false;
         _sendButton.IsVisible = false;
         _stopButton.IsVisible = true;
         _turnCancellation = new CancellationTokenSource();
         _progress.IsVisible = true;
         ShowThinking();
 
+        if (_handsFree)
+        {
+            _voiceController?.Pause();
+            if (_handsFreeStatus != null)
+                PaintPill(_handsFreeStatus, "Hands-free: thinking…", AccentBrush);
+        }
+
+        var canceled = false;
+        var failed = false;
+
         try
         {
             var body = new Dictionary<string, object>
             {
-                ["messages"] = _history.Select(h => new { role = h.Role, content = h.Content }).ToArray(),
+                ["messages"] = _history.Select(h => new
+                {
+                    role = h.Role,
+                    content = ModelContent(h)
+                }).ToArray(),
                 ["profile"] = _profileBox.SelectedItem as string,
-                ["useTools"] = true
+                ["useTools"] = true,
+                ["liveOnly"] = _liveMode
             };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_baseUri, "api/chat"))
@@ -485,7 +671,10 @@ public sealed class AssistantChatPanel : UserControl
 
             using var stream = await response.Content.ReadAsStreamAsync(_turnCancellation.Token);
             using var reader = new StreamReader(stream);
-            while (!reader.EndOfStream)
+            // Never test StreamReader.EndOfStream here: it performs a synchronous read and blocks
+            // the UI thread until the next SSE event arrives, freezing the whole window between
+            // tokens. Read asynchronously until the server closes the stream (null line).
+            while (true)
             {
                 var line = await reader.ReadLineAsync(_turnCancellation.Token);
                 if (line == null) break;
@@ -500,9 +689,11 @@ public sealed class AssistantChatPanel : UserControl
         catch (OperationCanceledException)
         {
             // Stop pressed or the panel was closed.
+            canceled = true;
         }
         catch (Exception ex)
         {
+            failed = true;
             AddErrorMessage(ex.Message);
         }
         finally
@@ -513,12 +704,53 @@ public sealed class AssistantChatPanel : UserControl
             _sendButton.IsVisible = true;
             _stopButton.IsVisible = false;
             _progress.IsVisible = false;
-            RemoveThinking();
+            FinishThinking();
             _currentAssistantBlock = null;
-            if (_assistantText.Trim().Length > 0)
-                _history.Add(new ChatTurn("assistant", _assistantText.Trim()));
-            _lastAssistantText = _assistantText.Trim();
+            var answer = _assistantText.Trim();
+            var toolContext = _turnToolContext.ToString().Trim();
+            if (!canceled && !failed && !_turnNoticeShown &&
+                answer.Length == 0 && _toolCards.Count > 0)
+            {
+                AddAssistantMessage("The tool run finished without a final summary. " +
+                                    "Ask me to continue and I'll report the results.");
+            }
+            if (!canceled && !failed && (answer.Length > 0 || toolContext.Length > 0))
+            {
+                _history.Add(new ChatTurn("assistant", answer, toolContext));
+                _storeRevision = AssistantChatStore.Add(new AssistantChatEntry
+                {
+                    Role = "assistant",
+                    Content = answer.Length > 0 ? answer : "(Tool run completed.)",
+                    Thinking = _turnThinking.ToString().Trim(),
+                    ToolContext = toolContext
+                });
+            }
+            _lastAssistantText = answer;
+
+            if (_handsFree)
+            {
+                if (!canceled && !failed && answer.Length > 0)
+                    await SpeakForHandsFreeAsync(answer);
+
+                if (_handsFree && _voiceController != null)
+                {
+                    _voiceController.Resume();
+                    _awakeUntil = DateTime.UtcNow.AddSeconds(20);
+                    UpdateHandsFreeStatus();
+                }
+            }
         }
+    }
+
+    /// <summary>
+    /// The model gets the visible answer plus the compact tool results captured for that turn;
+    /// the UI shows only the answer. This is what lets a later turn (or a later flowsheet)
+    /// refer back to numbers that were produced by tools.
+    /// </summary>
+    private static string ModelContent(ChatTurn turn)
+    {
+        if (string.IsNullOrWhiteSpace(turn.ToolContext)) return turn.Content;
+        return turn.Content + "\n\nTool results from this turn (for your context):\n" + turn.ToolContext;
     }
 
     private void HandleEvent(JsonElement evt)
@@ -528,7 +760,7 @@ public sealed class AssistantChatPanel : UserControl
         {
             case "text":
             {
-                RemoveThinking();
+                FinishThinking();
                 var piece = evt.GetProperty("text").GetString() ?? "";
                 if (_currentAssistantBlock == null)
                     _currentAssistantBlock = AddAssistantMessage("");
@@ -538,11 +770,29 @@ public sealed class AssistantChatPanel : UserControl
                 break;
             }
             case "thinking":
-                // Reasoning stays out of the conversation; the final answer is what matters.
+            {
+                // Reasoning is shown in a collapsible "Thinking" expander. It streams open
+                // while the model reasons, then collapses when the answer starts, so it stays
+                // in the transcript without crowding the answer.
+                var piece = evt.TryGetProperty("text", out var thinkingValue) ? thinkingValue.GetString() : null;
+                if (string.IsNullOrEmpty(piece)) break;
+
+                _turnThinking.Append(piece);
+                if (_thinkingBubble == null) ShowThinking();
+                _currentThinking.Append(piece);
+                if (_currentThinking.Length > 20_000)
+                    _currentThinking.Remove(0, _currentThinking.Length - 20_000);
+                if (_turnThinking.Length > 20_000)
+                    _turnThinking.Remove(0, _turnThinking.Length - 20_000);
+                if (_thinkingText != null)
+                    _thinkingText.Text = _currentThinking.ToString();
+                _thinkingScroll?.ScrollToEnd();
+                ScrollToEnd();
                 break;
+            }
             case "tool_start":
             {
-                RemoveThinking();
+                FinishThinking();
                 _currentAssistantBlock = null;
                 var id = evt.GetProperty("id").GetString() ?? Guid.NewGuid().ToString("N");
                 var name = evt.GetProperty("name").GetString() ?? "tool";
@@ -558,9 +808,20 @@ public sealed class AssistantChatPanel : UserControl
                 FinishToolCard(id, ok, content ?? "");
                 break;
             }
+            case "done":
+            {
+                var stop = evt.TryGetProperty("stop", out var stopValue) ? stopValue.GetString() : null;
+                if (string.Equals(stop, "max_tool_rounds", StringComparison.OrdinalIgnoreCase))
+                {
+                    _turnNoticeShown = true;
+                    AddAssistantMessage("I reached the tool-call limit before finishing this run. " +
+                                        "The tool results above are real; ask me to continue and I'll pick up from there.");
+                }
+                break;
+            }
             case "error":
             {
-                RemoveThinking();
+                FinishThinking();
                 var message = evt.TryGetProperty("message", out var messageValue) ? messageValue.GetString() : "The assistant failed.";
                 AddErrorMessage(message ?? "The assistant failed.");
                 break;
@@ -571,16 +832,24 @@ public sealed class AssistantChatPanel : UserControl
     private void StopStreaming()
     {
         _turnCancellation?.Cancel();
+        if (_speaking) StopSpeaking();
     }
 
     private void NewChat()
     {
         _turnCancellation?.Cancel();
+        _storeRevision = AssistantChatStore.Clear();
         _history.Clear();
         _messageStack.Children.Clear();
         _toolCards.Clear();
         _assistantText = "";
         _lastAssistantText = "";
+        _currentThinking.Clear();
+        _turnThinking.Clear();
+        _turnToolContext.Clear();
+        _thinkingBubble = null;
+        _thinkingText = null;
+        _thinkingScroll = null;
         AddWelcome();
     }
 
@@ -596,6 +865,63 @@ public sealed class AssistantChatPanel : UserControl
 
     // ── messages and tool cards ───────────────────────────────────────────────────────────
 
+    private void RestoreHistory()
+    {
+        var (entries, revision) = AssistantChatStore.Snapshot();
+        _storeRevision = revision;
+        if (entries.Count == 0)
+        {
+            AddWelcome();
+            return;
+        }
+        RenderEntries(entries);
+    }
+
+    private void RenderEntries(List<AssistantChatEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            if (string.Equals(entry.Role, "user", StringComparison.OrdinalIgnoreCase))
+            {
+                AddUserMessage(entry.Content);
+                _history.Add(new ChatTurn("user", entry.Content));
+            }
+            else
+            {
+                if (!string.IsNullOrWhiteSpace(entry.Thinking))
+                    _messageStack.Children.Add(BuildThinkingExpander(entry.Thinking, expanded: false));
+                AddAssistantMessage(entry.Content);
+                _history.Add(new ChatTurn("assistant", entry.Content, entry.ToolContext));
+            }
+        }
+        Dispatcher.UIThread.Post(ScrollToEnd, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// Another panel (the welcome screen or a different flowsheet) may have advanced the shared
+    /// conversation while this panel was detached. Re-render it when the panel is shown again.
+    /// </summary>
+    private void SyncHistoryFromStore()
+    {
+        if (_streaming) return;
+
+        var (entries, revision) = AssistantChatStore.Snapshot();
+        if (revision == _storeRevision) return;
+
+        _storeRevision = revision;
+        _history.Clear();
+        _toolCards.Clear();
+        _messageStack.Children.Clear();
+        _currentAssistantBlock = null;
+        _thinkingBubble = null;
+        _thinkingText = null;
+        _thinkingScroll = null;
+        _currentThinking.Clear();
+
+        if (entries.Count == 0) AddWelcome();
+        else RenderEntries(entries);
+    }
+
     private void AddWelcome()
     {
         var stack = new StackPanel { Spacing = 10, Margin = new Thickness(4, 18, 4, 6) };
@@ -606,10 +932,11 @@ public sealed class AssistantChatPanel : UserControl
             CornerRadius = new CornerRadius(26),
             Background = AccentGradient(),
             HorizontalAlignment = HorizontalAlignment.Left,
-            Child = new TextBlock
+            Child = new MaterialIcon
             {
-                Text = "✦",
-                FontSize = 24,
+                Kind = MaterialIconKind.AutoAwesome,
+                Width = 26,
+                Height = 26,
                 Foreground = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
@@ -637,11 +964,23 @@ public sealed class AssistantChatPanel : UserControl
         });
 
         var chips = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-        foreach (var prompt in _startPage
-                     ? new[] { "What should I open?", "Open my most recent simulation", "Create a new simulation" }
-                     : new[] { "Summarize this flowsheet", "Check and solve it", "List compounds and property packages" })
+        var prompts = _startPage
+            ? new[]
+            {
+                ("What should I open?", MaterialIconKind.Search),
+                ("Open my most recent simulation", MaterialIconKind.History),
+                ("Create a new simulation", MaterialIconKind.Add)
+            }
+            : new[]
+            {
+                ("Summarize this flowsheet", MaterialIconKind.Text),
+                ("Check and solve it", MaterialIconKind.CheckCircleOutline),
+                ("List compounds and property packages", MaterialIconKind.Flask)
+            };
+
+        foreach (var (prompt, icon) in prompts)
         {
-            var chip = StyledChip(prompt);
+            var chip = StyledChip(prompt, icon);
             var text = prompt;
             chip.Click += async (_, _) =>
             {
@@ -658,33 +997,121 @@ public sealed class AssistantChatPanel : UserControl
 
     private void ShowThinking()
     {
-        RemoveThinking();
-        _thinkingBubble = new Border
+        if (_thinkingBubble != null) FinishThinking();
+        _currentThinking.Clear();
+        _thinkingText = new TextBlock
         {
+            Text = "Assistant is thinking…",
+            FontSize = 11,
+            Foreground = MutedBrush,
+            TextWrapping = TextWrapping.Wrap
+        };
+        _thinkingScroll = new ScrollViewer
+        {
+            Content = _thinkingText,
+            MaxHeight = 260,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        _thinkingBubble = new Expander
+        {
+            Header = ThinkingHeader(),
+            Content = _thinkingScroll,
+            IsExpanded = true,
             Background = AssistantBrush,
             BorderBrush = BorderBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(12, 8),
+            Padding = new Thickness(10, 2, 10, 8),
+            Margin = new Thickness(0, 0, 0, 6),
             HorizontalAlignment = HorizontalAlignment.Left,
-            BoxShadow = SoftShadow,
-            Child = new TextBlock
-            {
-                Text = "Assistant is thinking…",
-                FontSize = 11,
-                Foreground = MutedBrush
-            }
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            MaxWidth = 540
         };
         AnimateIn(_thinkingBubble);
         _messageStack.Children.Add(_thinkingBubble);
         ScrollToEnd();
     }
 
-    private void RemoveThinking()
+    private Control ThinkingHeader()
+    {
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Children =
+            {
+                new MaterialIcon
+                {
+                    Kind = MaterialIconKind.Lightbulb,
+                    Width = 14,
+                    Height = 14,
+                    Foreground = MutedBrush,
+                    VerticalAlignment = VerticalAlignment.Center
+                },
+                new TextBlock
+                {
+                    Text = "Thinking",
+                    FontSize = 11,
+                    Foreground = MutedBrush,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            }
+        };
+    }
+
+    private Expander BuildThinkingExpander(string text, bool expanded)
+    {
+        var body = new TextBlock
+        {
+            Text = text,
+            FontSize = 11,
+            Foreground = MutedBrush,
+            TextWrapping = TextWrapping.Wrap
+        };
+        var scroll = new ScrollViewer
+        {
+            Content = body,
+            MaxHeight = 260,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        return new Expander
+        {
+            Header = ThinkingHeader(),
+            Content = scroll,
+            IsExpanded = expanded,
+            Background = AssistantBrush,
+            BorderBrush = BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 2, 10, 8),
+            Margin = new Thickness(0, 0, 0, 6),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            MaxWidth = 540
+        };
+    }
+
+    private void FinishThinking()
     {
         if (_thinkingBubble == null) return;
-        _messageStack.Children.Remove(_thinkingBubble);
+
+        if (_currentThinking.Length > 0)
+        {
+            if (_thinkingText != null)
+                _thinkingText.Text = _currentThinking.ToString();
+            _thinkingBubble.IsExpanded = false;
+        }
+        else
+        {
+            _messageStack.Children.Remove(_thinkingBubble);
+        }
+
         _thinkingBubble = null;
+        _thinkingText = null;
+        _thinkingScroll = null;
+        _currentThinking.Clear();
     }
 
     private void AddUserMessage(string text)
@@ -807,7 +1234,7 @@ public sealed class AssistantChatPanel : UserControl
         {
             Header = header,
             Content = body,
-            IsExpanded = false,
+            IsExpanded = _liveMode,
             Background = ToolBrush,
             BorderBrush = BorderBrush,
             BorderThickness = new Thickness(1),
@@ -819,7 +1246,7 @@ public sealed class AssistantChatPanel : UserControl
 
         AnimateIn(expander);
         _messageStack.Children.Add(expander);
-        _toolCards[id] = new ToolCard(expander, status, result);
+        _toolCards[id] = new ToolCard(name, expander, status, result);
         ScrollToEnd();
     }
 
@@ -830,15 +1257,39 @@ public sealed class AssistantChatPanel : UserControl
         card.Status.Foreground = ok ? OkBrush : DangerBrush;
         card.Result.Text = content;
         card.Result.IsVisible = true;
-        card.Expander.IsExpanded = !ok;
+        card.Expander.IsExpanded = _liveMode || !ok;
         ScrollToEnd();
+
+        // Keep a compact copy for the model's later turns. Without it the assistant can see
+        // its own prose in the transcript but not the numbers a tool returned.
+        var snippet = content.Length > 2000 ? content[..2000] + "…" : content;
+        _turnToolContext.Append('[').Append(card.Name).Append(ok ? " ok" : " error").Append("] ")
+            .Append(snippet).Append('\n');
+        if (_turnToolContext.Length > 12_000)
+            _turnToolContext.Remove(0, _turnToolContext.Length - 12_000);
     }
 
     private Button SpeakButton(string text)
     {
         var button = new Button
         {
-            Content = "Speak",
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                Children =
+                {
+                    new MaterialIcon
+                    {
+                        Kind = MaterialIconKind.VolumeHigh,
+                        Width = 12,
+                        Height = 12,
+                        Foreground = MutedBrush,
+                        VerticalAlignment = VerticalAlignment.Center
+                    },
+                    new TextBlock { Text = "Speak", VerticalAlignment = VerticalAlignment.Center }
+                }
+            },
             FontSize = 10,
             Padding = new Thickness(8, 2),
             Background = PageBrush,
@@ -852,9 +1303,14 @@ public sealed class AssistantChatPanel : UserControl
 
     private async Task SpeakAsync(string text, Button button)
     {
-        if (string.IsNullOrWhiteSpace(text)) return;
-        button.IsEnabled = false;
-        button.Content = "…";
+        await SpeakTextAsync(text, button, waitForPlayback: false);
+    }
+
+    private async Task<bool> SpeakTextAsync(string text, Button? button, bool waitForPlayback)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+
+        if (button != null) button.IsEnabled = false;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_baseUri, "api/voice/speak"))
@@ -866,18 +1322,54 @@ public sealed class AssistantChatPanel : UserControl
                 throw new InvalidOperationException(await response.Content.ReadAsStringAsync());
 
             var audio = await response.Content.ReadAsByteArrayAsync();
+            if (waitForPlayback && !_handsFree) return false;
+
             var path = Path.Combine(Path.GetTempPath(), "dwsim-assistant-" + Guid.NewGuid().ToString("N") + ".wav");
             await File.WriteAllBytesAsync(path, audio);
-            PlayAudio(path);
+
+            if (waitForPlayback) await PlayAudioAndWaitAsync(path);
+            else PlayAudio(path);
+            return true;
         }
         catch (Exception ex)
         {
-            AddErrorMessage("Speech playback failed: " + ex.Message);
+            if (button != null)
+                AddErrorMessage("Speech playback failed: " + ex.Message);
+            else if (_handsFreeStatus != null)
+                PaintPill(_handsFreeStatus, "Hands-free: speech unavailable", WarnBrush);
+            return false;
         }
         finally
         {
-            button.IsEnabled = true;
-            button.Content = "Speak";
+            if (button != null) button.IsEnabled = true;
+        }
+    }
+
+    private async Task PlayAudioAndWaitAsync(string path)
+    {
+        Process? process = null;
+        try
+        {
+            var command = File.Exists("/usr/bin/aplay") ? "aplay" : "ffplay";
+            var arguments = command == "aplay"
+                ? "\"" + path + "\""
+                : "-nodisp -autoexit -loglevel quiet \"" + path + "\"";
+            process = Process.Start(new ProcessStartInfo(command, arguments)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            });
+            if (process == null) return;
+
+            _speakProcess = process;
+            await process.WaitForExitAsync();
+        }
+        finally
+        {
+            _speakProcess = null;
+            process?.Dispose();
+            try { File.Delete(path); } catch { }
         }
     }
 
@@ -910,6 +1402,421 @@ public sealed class AssistantChatPanel : UserControl
         }
     }
 
+    // ── hands-free voice ─────────────────────────────────────────────────────────────────
+
+    private void SetHandsFree(bool on)
+    {
+        if (on)
+        {
+            if (_handsFree) return;
+            _handsFree = true;
+            _handsFreePreferred = true;
+            _awakeUntil = DateTime.MinValue;
+            if (_micButton != null) _micButton.IsEnabled = false;
+
+            if (_voiceController == null)
+            {
+                _voiceController = new HandsFreeVoiceController();
+                _voiceController.UtteranceReady += OnVoiceUtterance;
+                _voiceController.StateChanged += OnVoiceState;
+            }
+
+            try
+            {
+                _voiceController.Start();
+            }
+            catch (Exception ex)
+            {
+                _handsFree = false;
+                _handsFreePreferred = false;
+                if (_micButton != null) _micButton.IsEnabled = true;
+                if (_handsFreeToggle != null) _handsFreeToggle.IsChecked = false;
+                AddErrorMessage("Hands-free could not start: " + ex.Message);
+                return;
+            }
+
+            if (_handsFreeStatus != null) _handsFreeStatus.IsVisible = true;
+            _handsFreeTimer?.Start();
+            UpdateHandsFreeStatus();
+            _ = LoadWakeWordAsync();
+
+            // One microphone owner only: a new panel (for example the flowsheet panel that
+            // replaces the start-page panel) takes over and silences the previous listener.
+            var previous = _handsFreeOwner;
+            _handsFreeOwner = this;
+            if (previous != null && !ReferenceEquals(previous, this)) previous.DisableHandsFree();
+
+            ScheduleHandsFreeSelfTest();
+        }
+        else
+        {
+            if (!_handsFree) return;
+            _handsFree = false;
+            if (!_keepHandsFreePreference) _handsFreePreferred = false;
+            if (ReferenceEquals(_handsFreeOwner, this)) _handsFreeOwner = null;
+            _awakeUntil = DateTime.MinValue;
+            _handsFreeTimer?.Stop();
+            if (_handsFreeStatus != null) _handsFreeStatus.IsVisible = false;
+            if (_micButton != null) _micButton.IsEnabled = true;
+            StopSpeaking();
+
+            var controller = _voiceController;
+            _voiceController = null;
+            if (controller != null)
+            {
+                controller.UtteranceReady -= OnVoiceUtterance;
+                controller.StateChanged -= OnVoiceState;
+                _ = controller.DisposeAsync().AsTask();
+            }
+        }
+    }
+
+    private void DisableHandsFree()
+    {
+        _keepHandsFreePreference = true;
+        try
+        {
+            if (_handsFreeToggle?.IsChecked == true) _handsFreeToggle.IsChecked = false;
+            else SetHandsFree(false);
+        }
+        finally
+        {
+            _keepHandsFreePreference = false;
+        }
+    }
+
+    private void ScheduleHandsFreeSelfTest()
+    {
+        var path = HandsFreeSelfTest;
+        if (_handsFreeSelfTestScheduled ||
+            string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+        _handsFreeSelfTestScheduled = true;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += async (_, _) =>
+        {
+            timer.Stop();
+            if (!_handsFree) return;
+            try
+            {
+                var wav = await File.ReadAllBytesAsync(path);
+                await HandleVoiceUtteranceAsync(wav);
+            }
+            catch (Exception ex)
+            {
+                AddErrorMessage("Hands-free self-test: " + ex.Message);
+            }
+        };
+        timer.Start();
+    }
+
+    private void UpdateHandsFreeStatus()
+    {
+        if (!_handsFree || _handsFreeStatus == null) return;
+        if (DateTime.UtcNow < _handsFreeHoldUntil) return;
+
+        var awake = DateTime.UtcNow < _awakeUntil;
+        PaintPill(_handsFreeStatus,
+            awake ? "Hands-free: listening" : "Wake: '" + _wakeWord + "'",
+            awake ? OkBrush : WarnBrush);
+    }
+
+    private void OnVoiceState(HandsFreeState state, string? message)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_handsFree || _handsFreeStatus == null) return;
+
+            switch (state)
+            {
+                case HandsFreeState.Listening:
+                    UpdateHandsFreeStatus();
+                    break;
+                case HandsFreeState.Hearing:
+                    PaintPill(_handsFreeStatus, "Hands-free: hearing you", AccentBrush);
+                    break;
+                case HandsFreeState.Paused:
+                    PaintPill(_handsFreeStatus, "Hands-free: paused", WarnBrush);
+                    break;
+                case HandsFreeState.Error:
+                    PaintPill(_handsFreeStatus, "Hands-free: microphone error", DangerBrush);
+                    AddErrorMessage("Hands-free microphone: " + message);
+                    if (_handsFreeToggle != null) _handsFreeToggle.IsChecked = false;
+                    break;
+            }
+        });
+    }
+
+    private void OnVoiceUtterance(byte[] wav)
+    {
+        Dispatcher.UIThread.Post(() => _ = HandleVoiceUtteranceAsync(wav));
+    }
+
+    private async Task HandleVoiceUtteranceAsync(byte[] wav)
+    {
+        if (!_handsFree || !ReferenceEquals(_handsFreeOwner, this) ||
+            _voiceProcessing || _streaming || _speaking) return;
+
+        _voiceProcessing = true;
+        try
+        {
+            if (HandsFreeDebug)
+            {
+                try
+                {
+                    var wavPath = Path.Combine(Path.GetTempPath(),
+                        "dwsim-handsfree-" + DateTime.Now.ToString("HHmmssfff") + ".wav");
+                    await File.WriteAllBytesAsync(wavPath, wav);
+                    Console.WriteLine($"[hands-free] wav={wavPath}");
+                }
+                catch
+                {
+                    // Diagnostics only.
+                }
+            }
+
+            _voiceController?.Pause();
+            if (_handsFreeStatus != null)
+                PaintPill(_handsFreeStatus, "Hands-free: transcribing…", WarnBrush);
+
+            var text = await TranscribeWavAsync(wav);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                if (HandsFreeDebug) Console.WriteLine("[hands-free] empty transcript (ignored)");
+                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(3);
+                if (_handsFreeStatus != null)
+                    PaintPill(_handsFreeStatus, "Heard nothing — try again", WarnBrush);
+                _voiceController?.Resume();
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+            var awake = now < _awakeUntil;
+            var match = _wakeRegex.Match(text);
+            var woke = match.Success;
+            var stripAt = woke ? match.Index + match.Length : 0;
+
+            if (!woke)
+            {
+                // STT often splits "Hey DWSIM" into a bare "Hey" (or hears "Hello"), with the
+                // actual request in the next utterance. Treat the greeting as the wake word.
+                var greeting = GreetingWake.Match(text);
+                if (greeting.Success)
+                {
+                    woke = true;
+                    stripAt = greeting.Length;
+                }
+            }
+
+            if (HandsFreeDebug)
+                Console.WriteLine($"[hands-free] stt='{text}' awake={awake} wake={woke} strip={stripAt}");
+
+            if (!awake && !woke)
+            {
+                var heard = text.Length > 42 ? text[..42] + "…" : text;
+                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(4);
+                if (_handsFreeStatus != null)
+                    PaintPill(_handsFreeStatus, "Heard \"" + heard + "\" — say 'Hey'", WarnBrush);
+                _voiceController?.Resume();
+                return;
+            }
+
+            // In the follow-up window, ignore one-word acknowledgements/noise so "Yeah." or
+            // "Hello" does not become a request. Real short commands are still accepted.
+            if (awake && !woke && !LooksLikeCommand(text))
+            {
+                if (HandsFreeDebug) Console.WriteLine("[hands-free] ignored short follow-up");
+                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(2);
+                if (_handsFreeStatus != null)
+                    PaintPill(_handsFreeStatus, "Listening…", OkBrush);
+                _voiceController?.Resume();
+                return;
+            }
+
+            var command = woke
+                ? text[stripAt..].Trim()
+                : text.Trim();
+            if (command.Length == 0)
+            {
+                // Heard only the wake word: stay awake for the next sentence.
+                _awakeUntil = now.AddSeconds(20);
+                _handsFreeHoldUntil = DateTime.MinValue;
+                _voiceController?.Resume();
+                UpdateHandsFreeStatus();
+                return;
+            }
+
+            _awakeUntil = now.AddSeconds(20);
+            _handsFreeHoldUntil = DateTime.MinValue;
+            if (HandsFreeSelfTestOnly)
+            {
+                Console.WriteLine($"[hands-free] selftest command='{command}' (not sent)");
+                _voiceController?.Resume();
+                UpdateHandsFreeStatus();
+                return;
+            }
+
+            _input.Text = command;
+            if (HandsFreeDebug) Console.WriteLine($"[hands-free] send='{command}'");
+            await SendAsync();
+        }
+        catch (Exception ex)
+        {
+            AddErrorMessage("Voice input failed: " + ex.Message);
+            _voiceController?.Resume();
+            UpdateHandsFreeStatus();
+        }
+        finally
+        {
+            _voiceProcessing = false;
+        }
+    }
+
+    private async Task<string> TranscribeWavAsync(byte[] wav)
+    {
+        using var form = new MultipartFormDataContent();
+        var audio = new ByteArrayContent(wav);
+        audio.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+        form.Add(audio, "file", "speech.wav");
+
+        using var response = await Http.PostAsync(new Uri(_baseUri, "api/voice/transcribe"), form);
+        var body = await response.Content.ReadAsStringAsync();
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(body);
+
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.TryGetProperty("text", out var value)
+            ? value.GetString() ?? ""
+            : "";
+    }
+
+    private static Regex BuildWakeRegex(string wakeWord)
+    {
+        var words = (wakeWord ?? "")
+            .ToLowerInvariant()
+            .Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) words = new[] { "dwsim" };
+
+        var escaped = words.Select(Regex.Escape).ToArray();
+        var phrase = string.Join(@"[\s,.\-]*", escaped);
+        var compact = string.Concat(escaped);
+        var last = escaped[^1];
+        var spaced = string.Join(@"[\s,.\-]*", words[^1].Select(c => Regex.Escape(c.ToString())));
+
+        var alternatives = new List<string> { phrase, compact, spaced, @"\b" + last };
+        if (string.Equals(words[^1], "dwsim", StringComparison.OrdinalIgnoreCase))
+        {
+            // Parakeet reliably hears the acronym as these names; accept them as the wake word
+            // instead of making the user repeat it until it happens to spell DWSIM.
+            alternatives.AddRange(new[]
+            {
+                "davison", "davidson", "davisson", "davis", "dawson",
+                @"d[\s,.\-]*w[\s,.\-]*s[\s,.\-]*i[\s,.\-]*n"
+            });
+        }
+
+        return new Regex(
+            @"(?i)(?:(?:hey|hi|ok|okay|hello)[\s,.\-]*)?" +
+            @"(?:" + string.Join("|", alternatives) + @")\b[\s,.:;!\-]*",
+            RegexOptions.Compiled);
+    }
+
+    private static bool LooksLikeCommand(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+
+        var words = Regex.Matches(text, @"[\p{L}\p{N}]+").Count;
+        if (words >= 3) return true;
+
+        var bare = text.Trim().TrimEnd('.', '!', '?').ToLowerInvariant();
+        return bare is "stop" or "pause" or "resume" or "solve" or "yes" or "no" or "cancel" or "continue";
+    }
+
+    private async Task LoadWakeWordAsync()
+    {
+        try
+        {
+            using var document = await GetJsonAsync("api/config");
+            if (!document.RootElement.TryGetProperty("voice", out var voice)) return;
+            if (!voice.TryGetProperty("wakeWord", out var value)) return;
+
+            var word = value.GetString();
+            if (string.IsNullOrWhiteSpace(word)) return;
+            word = word.Trim();
+            if (string.Equals(word, _wakeWord, StringComparison.OrdinalIgnoreCase)) return;
+
+            _wakeWord = word;
+            _wakeRegex = BuildWakeRegex(word);
+            UpdateHandsFreeStatus();
+        }
+        catch
+        {
+            // The default phrase remains until the config is reachable.
+        }
+    }
+
+    private static string CleanForSpeech(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+
+        var clean = Regex.Replace(text, @"```.*?```", " ", RegexOptions.Singleline);
+        clean = Regex.Replace(clean, @"`([^`]*)`", "$1");
+        clean = Regex.Replace(clean, @"\*\*|__|\*|_", "");
+        clean = Regex.Replace(clean, @"#{1,6}\s*", "");
+        clean = Regex.Replace(clean, @"!\[[^\]]*\]\([^)]*\)", " ");
+        clean = Regex.Replace(clean, @"\[([^\]]*)\]\([^)]*\)", "$1");
+        clean = Regex.Replace(clean, @"^\s*[-*•]\s*", "", RegexOptions.Multiline);
+        clean = Regex.Replace(clean, @"\s+", " ").Trim();
+
+        if (clean.Length > 900)
+        {
+            var cut = clean.LastIndexOfAny(new[] { '.', '!', '?' }, 899);
+            clean = cut > 300 ? clean[..(cut + 1)] : clean[..900];
+        }
+
+        return clean;
+    }
+
+    private async Task SpeakForHandsFreeAsync(string text)
+    {
+        if (!_handsFree) return;
+        var spoken = CleanForSpeech(text);
+        if (spoken.Length == 0) return;
+
+        _speaking = true;
+        _sendButton.IsVisible = false;
+        _stopButton.IsVisible = true;
+        if (_handsFreeStatus != null)
+            PaintPill(_handsFreeStatus, "Hands-free: speaking…", OkBrush);
+
+        try
+        {
+            await SpeakTextAsync(spoken, null, waitForPlayback: true);
+        }
+        finally
+        {
+            _speaking = false;
+            if (!_streaming)
+            {
+                _sendButton.IsVisible = true;
+                _stopButton.IsVisible = false;
+            }
+        }
+    }
+
+    private void StopSpeaking()
+    {
+        try
+        {
+            if (_speakProcess != null && !_speakProcess.HasExited)
+                _speakProcess.Kill(entireProcessTree: true);
+        }
+        catch
+        {
+            // Playback already finished.
+        }
+    }
+
     // ── microphone ────────────────────────────────────────────────────────────────────────
 
     private async Task ToggleMicAsync()
@@ -918,7 +1825,8 @@ public sealed class AssistantChatPanel : UserControl
         {
             var id = _recordingId;
             _recordingId = null;
-            _micButton.Content = "…";
+            if (_micButton.Content is MaterialIcon busyIcon)
+                busyIcon.Kind = MaterialIconKind.MoreHoriz;
             _micButton.IsEnabled = false;
             try
             {
@@ -926,6 +1834,8 @@ public sealed class AssistantChatPanel : UserControl
                 var text = result.RootElement.TryGetProperty("text", out var value) ? value.GetString() : null;
                 if (!string.IsNullOrWhiteSpace(text))
                     _input.Text = (_input.Text ?? "") + (string.IsNullOrEmpty(_input.Text) ? "" : " ") + text;
+                else
+                    AddErrorMessage("No speech was detected — check the microphone and try again.");
             }
             catch (Exception ex)
             {
@@ -934,7 +1844,11 @@ public sealed class AssistantChatPanel : UserControl
             finally
             {
                 _micButton.IsEnabled = true;
-                _micButton.Content = "\U0001F3A4";
+                if (_micButton.Content is MaterialIcon micIcon)
+                {
+                    micIcon.Kind = MaterialIconKind.Microphone;
+                    micIcon.Foreground = TextBrush;
+                }
                 _micButton.Background = PanelBrush;
             }
             return;
@@ -947,8 +1861,12 @@ public sealed class AssistantChatPanel : UserControl
             if (string.IsNullOrWhiteSpace(id))
                 throw new InvalidOperationException("the recorder did not start");
             _recordingId = id;
-            _micButton.Content = "⏹";
-            _micButton.Background = Brush("#fdecec");
+            if (_micButton.Content is MaterialIcon recordIcon)
+            {
+                recordIcon.Kind = MaterialIconKind.Stop;
+                recordIcon.Foreground = DangerBrush;
+            }
+            _micButton.Background = Brush("#FCE8E6");
         }
         catch (Exception ex)
         {
@@ -1043,8 +1961,38 @@ public sealed class AssistantChatPanel : UserControl
         var voiceEnabled = new CheckBox { IsChecked = !voice.TryGetProperty("enabled", out var ve) || ve.GetBoolean() };
         var sttUrl = new TextBox { Text = voice.TryGetProperty("sttUrl", out var stt) ? stt.GetString() : "" };
         var ttsUrl = new TextBox { Text = voice.TryGetProperty("ttsUrl", out var tts) ? tts.GetString() : "" };
-        var ttsVoice = new TextBox { Text = voice.TryGetProperty("ttsVoice", out var tv) ? tv.GetString() : "af_sarah" };
+        var ttsVoice = new ComboBox
+        {
+            MinWidth = 240,
+            Tag = voice.TryGetProperty("ttsVoice", out var tv) ? tv.GetString() : "af_sarah"
+        };
+        var voiceHint = new TextBlock
+        {
+            FontSize = 10,
+            Foreground = MutedBrush,
+            TextWrapping = TextWrapping.Wrap,
+            Text = "Loading the voices supported by the local TTS server…"
+        };
+        var reloadVoices = new Button
+        {
+            Content = "Reload voices",
+            Padding = new Thickness(8, 3),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var voiceRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        voiceRow.Children.Add(ttsVoice);
+        Grid.SetColumn(reloadVoices, 1);
+        reloadVoices.Margin = new Thickness(6, 0, 0, 0);
+        voiceRow.Children.Add(reloadVoices);
+        reloadVoices.Click += async (_, _) => await LoadVoicesAsync(ttsVoice, voiceHint);
+        ToolTip.SetTip(ttsVoice, "Every voice the configured TTS server supports");
         var ttsSpeed = new TextBox { Text = voice.TryGetProperty("ttsSpeed", out var ts) ? ts.GetDouble().ToString("0.##") : "1" };
+        var wakeWord = new TextBox
+        {
+            Text = voice.TryGetProperty("wakeWord", out var ww) ? ww.GetString() : "hey dwsim",
+            Watermark = "hey dwsim"
+        };
 
         var mcp = root.GetProperty("mcp");
         var mcpEnabled = new CheckBox { IsChecked = !mcp.TryGetProperty("enabled", out var me) || me.GetBoolean() };
@@ -1073,7 +2021,7 @@ public sealed class AssistantChatPanel : UserControl
         };
         var window = new Window
         {
-            Title = "DWSIM Assistant Settings",
+            Title = "LOCAL-DWSIM Assistant Settings",
             Width = 600,
             Height = 720,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -1085,6 +2033,7 @@ public sealed class AssistantChatPanel : UserControl
             try
             {
                 SaveCurrentProfile();
+                var selectedVoice = (ttsVoice.SelectedItem as string) ?? (ttsVoice.Tag as string) ?? "af_sarah";
                 var payload = new
                 {
                     activeProfile = Str(profiles[index], "name"),
@@ -1104,8 +2053,9 @@ public sealed class AssistantChatPanel : UserControl
                         enabled = voiceEnabled.IsChecked == true,
                         sttUrl = sttUrl.Text,
                         ttsUrl = ttsUrl.Text,
-                        ttsVoice = ttsVoice.Text,
+                        ttsVoice = selectedVoice,
                         ttsSpeed = double.TryParse(ttsSpeed.Text, out var speed) ? speed : 1.0,
+                        wakeWord = string.IsNullOrWhiteSpace(wakeWord.Text) ? "hey dwsim" : wakeWord.Text.Trim(),
                         recordCommand = "arecord"
                     },
                     mcp = new
@@ -1122,6 +2072,9 @@ public sealed class AssistantChatPanel : UserControl
                 };
 
                 await PostJsonAsync("api/config", payload);
+                _wakeWord = string.IsNullOrWhiteSpace(wakeWord.Text) ? "hey dwsim" : wakeWord.Text.Trim();
+                _wakeRegex = BuildWakeRegex(_wakeWord);
+                UpdateHandsFreeStatus();
                 window.Close();
                 await RefreshStatusAsync();
                 await RefreshVoiceAsync();
@@ -1146,8 +2099,10 @@ public sealed class AssistantChatPanel : UserControl
         body.Children.Add(voiceEnabled);
         body.Children.Add(Field("Speech-to-text URL", sttUrl));
         body.Children.Add(Field("Text-to-speech URL", ttsUrl));
-        body.Children.Add(Field("Voice", ttsVoice));
+        body.Children.Add(Field("Voice (all supported)", voiceRow));
+        body.Children.Add(voiceHint);
         body.Children.Add(Field("Speed", ttsSpeed));
+        body.Children.Add(Field("Wake word (hands-free)", wakeWord));
         body.Children.Add(Section("Tools"));
         body.Children.Add(useTools);
         body.Children.Add(mcpEnabled);
@@ -1159,6 +2114,7 @@ public sealed class AssistantChatPanel : UserControl
         body.Children.Add(save);
 
         window.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _ = LoadVoicesAsync(ttsVoice, voiceHint);
         var owner = TopLevel.GetTopLevel(this) as Window;
         if (owner != null) await window.ShowDialog(owner);
         else window.Show();
@@ -1196,8 +2152,8 @@ public sealed class AssistantChatPanel : UserControl
             EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
             GradientStops = new GradientStops
             {
-                new GradientStop(Color.Parse("#3b6fe0"), 0),
-                new GradientStop(Color.Parse("#7a5cf0"), 1)
+                new GradientStop(Color.Parse("#1A73E8"), 0),
+                new GradientStop(Color.Parse("#0B57D0"), 1)
             }
         };
     }
@@ -1230,19 +2186,61 @@ public sealed class AssistantChatPanel : UserControl
         button.PointerExited += (_, _) => button.Background = normal;
     }
 
-    private static Button StyledChip(string text)
+    private static Button StyledChip(string text, MaterialIconKind kind)
     {
         var button = new Button
         {
-            Content = text,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    new MaterialIcon
+                    {
+                        Kind = kind,
+                        Width = 14,
+                        Height = 14,
+                        Foreground = AccentBrush,
+                        VerticalAlignment = VerticalAlignment.Center
+                    },
+                    new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }
+                }
+            },
             FontSize = 11,
             Padding = new Thickness(10, 5),
             Background = PageBrush,
-            BorderBrush = Brush("#cddbf5"),
+            BorderBrush = Brush("#C7D7F5"),
             Foreground = AccentBrush,
             Margin = new Thickness(0, 0, 6, 6)
         };
         AddHover(button, PageBrush, HoverBrush);
+        return button;
+    }
+
+    private static Button HeaderIconButton(MaterialIconKind kind, string tip, Action action)
+    {
+        var icon = new MaterialIcon
+        {
+            Kind = kind,
+            Width = 18,
+            Height = 18,
+            Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var button = new Button
+        {
+            Content = icon,
+            Width = 34,
+            Height = 34,
+            Padding = new Thickness(0),
+            Background = Brushes.Transparent,
+            BorderBrush = Brush("#55FFFFFF")
+        };
+        AddHover(button, Brush("#22FFFFFF"), Brush("#3AFFFFFF"));
+        ToolTip.SetTip(button, tip);
+        button.Click += (_, _) => action();
         return button;
     }
 
@@ -1273,12 +2271,20 @@ public sealed class AssistantChatPanel : UserControl
         return button;
     }
 
-    private static Button IconButton(string glyph, string tip, Func<Task> handler)
+    private static Button IconButton(MaterialIconKind kind, string tip, Func<Task> handler)
     {
+        var icon = new MaterialIcon
+        {
+            Kind = kind,
+            Width = 20,
+            Height = 20,
+            Foreground = TextBrush,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
         var button = new Button
         {
-            Content = glyph,
-            FontSize = 18,
+            Content = icon,
             Width = 44,
             Height = 44,
             Padding = new Thickness(0),
@@ -1311,6 +2317,44 @@ public sealed class AssistantChatPanel : UserControl
     private void ScrollToEnd()
     {
         Dispatcher.UIThread.Post(() => _scroll.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    private async Task LoadVoicesAsync(ComboBox box, TextBlock hint)
+    {
+        var preferred = box.SelectedItem as string ?? box.Tag as string ?? "";
+        hint.Text = "Loading the voices supported by the local TTS server…";
+        try
+        {
+            using var document = await GetJsonAsync("api/voice/voices");
+            var root = document.RootElement;
+            var live = root.TryGetProperty("live", out var liveValue) && liveValue.GetBoolean();
+            var source = root.TryGetProperty("source", out var sourceValue) ? sourceValue.GetString() : null;
+
+            var ids = new List<string>();
+            if (root.TryGetProperty("voices", out var voices) && voices.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in voices.EnumerateArray())
+                {
+                    var id = item.ValueKind == JsonValueKind.String
+                        ? item.GetString()
+                        : item.TryGetProperty("id", out var idValue) ? idValue.GetString() : null;
+                    if (!string.IsNullOrWhiteSpace(id) && !ids.Contains(id)) ids.Add(id);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(preferred) && !ids.Contains(preferred)) ids.Insert(0, preferred);
+
+            box.ItemsSource = ids;
+            box.SelectedItem = ids.Contains(preferred) ? preferred : ids.FirstOrDefault();
+            hint.Text = ids.Count == 0
+                ? "The TTS server returned no voices."
+                : $"{ids.Count} voices · " +
+                  (live ? source : "built-in Kokoro list — start the voice server, then Reload voices");
+        }
+        catch (Exception ex)
+        {
+            hint.Text = "Could not load voices: " + ex.Message;
+        }
     }
 
     private async Task<JsonDocument> GetJsonAsync(string path)
@@ -1349,6 +2393,6 @@ public sealed class AssistantChatPanel : UserControl
         }
     }
 
-    private sealed record ChatTurn(string Role, string Content);
-    private sealed record ToolCard(Expander Expander, TextBlock Status, SelectableTextBlock Result);
+    private sealed record ChatTurn(string Role, string Content, string ToolContext = "");
+    private sealed record ToolCard(string Name, Expander Expander, TextBlock Status, SelectableTextBlock Result);
 }

@@ -17,6 +17,8 @@ public sealed class ChatRequest
     public string Profile { get; set; }
     public string Model { get; set; }
     public bool? UseTools { get; set; }
+    /// <summary>Live edit mode: only the tools that change the open DWSIM window are offered.</summary>
+    public bool? LiveOnly { get; set; }
 }
 
 /// <summary>Owns the configuration, the tool gateway and the chat loop. One instance per server.</summary>
@@ -103,10 +105,38 @@ public sealed class AssistantRuntime : IAsyncDisposable
             ? await Tools.GetToolDefsAsync(ct)
             : (IReadOnlyList<ToolDef>)Array.Empty<ToolDef>();
 
+        var liveOnly = request.LiveOnly == true;
+        if (liveOnly)
+        {
+            // Live edit mode is a promise to the user that everything happens on the visible
+            // canvas. The headless build tools would silently work somewhere else.
+            tools = tools
+                .Where(t => !t.Name.StartsWith("dwsim_", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
         var system = await BuildSystemPromptAsync(ct);
+        if (liveOnly)
+        {
+            system +=
+                "\n\nLIVE EDIT MODE: the user is watching and interacting with the open LOCAL-DWSIM flowsheet canvas. " +
+                "Do every step on the open flowsheet with live_* tools, one visible action at a time, " +
+                "and let the canvas update before moving on. The headless dwsim_* tools are disabled in " +
+                "this mode. If no simulation is open, call start_list_simulations/start_open_simulation or " +
+                "start_new_simulation first and wait for the window to open. Use live_list_section_types " +
+                "and live_fluent_catalog to discover units (live_list_sections only shows sections already " +
+                "created); live_add_section can add one unit plus its streams, including component_separator " +
+                "and chromatography_column, live_connect_sections connects sections, live_set_feed_conditions " +
+                "sets feeds, live_modify_unit configures units, live_auto_layout tidies the canvas, and live_solve " +
+                "solves. Read results with live_* before reporting them. Explain each step briefly so the " +
+                "user can learn by watching.";
+        }
+
         var provider = string.Equals(profile.Protocol, "anthropic", StringComparison.OrdinalIgnoreCase)
             ? (IChatProvider)new AnthropicProvider(profile)
             : new OpenAIProvider(profile);
+
+        Console.WriteLine($"[chat] profile={profile.Name} model={model} tools={tools.Count} live={liveOnly} prompt={system.Length} chars");
 
         var run = new ProviderRunRequest(
             model,
@@ -116,8 +146,31 @@ public sealed class AssistantRuntime : IAsyncDisposable
             profile.MaxTokens <= 0 ? 8192 : profile.MaxTokens,
             Math.Max(1, Config.MaxToolRounds));
 
+        var firstEvent = true;
         await foreach (var streamEvent in provider.RunAsync(run, Tools.ExecuteAsync, ct))
+        {
+            if (firstEvent)
+            {
+                Console.WriteLine($"[chat] model responded with {streamEvent.GetType().Name}");
+                firstEvent = false;
+            }
+
+            switch (streamEvent)
+            {
+                case ToolStarted started:
+                    Console.WriteLine($"[chat] tool_start {started.Call.Name}");
+                    break;
+                case ToolFinished finished:
+                    Console.WriteLine($"[chat] tool_end {finished.Result.Name} ok={finished.Result.Ok}");
+                    break;
+                case RunFinished done:
+                    Console.WriteLine($"[chat] done stop={done.StopReason}");
+                    break;
+            }
+
             yield return streamEvent;
+        }
+        Console.WriteLine("[chat] finished");
     }
 
     private async Task<string> BuildSystemPromptAsync(CancellationToken ct)
@@ -131,7 +184,7 @@ public sealed class AssistantRuntime : IAsyncDisposable
             timeout.CancelAfter(TimeSpan.FromSeconds(4));
             var (ok, body) = await Tools.Bridge.GetAsync("/api/ui-context", timeout.Token);
             if (ok && !string.IsNullOrWhiteSpace(body))
-                system += "\n\nCurrent DWSIM UI context (JSON):\n" + ToolSupport.Truncate(body, 6000);
+                system += "\n\nCurrent LOCAL-DWSIM UI context (JSON):\n" + ToolSupport.Truncate(body, 6000);
         }
         catch
         {
@@ -146,7 +199,7 @@ public sealed class AssistantRuntime : IAsyncDisposable
                 timeout.CancelAfter(TimeSpan.FromSeconds(4));
                 var (ok, body) = await Tools.Shell.GetAsync("/api/shell/list", timeout.Token);
                 if (ok && !string.IsNullOrWhiteSpace(body))
-                    system += "\n\nDWSIM start page context (JSON):\n" + ToolSupport.Truncate(body, 6000);
+                    system += "\n\nLOCAL-DWSIM start page context (JSON):\n" + ToolSupport.Truncate(body, 6000);
             }
             catch
             {
@@ -155,6 +208,27 @@ public sealed class AssistantRuntime : IAsyncDisposable
         }
 
         return system;
+    }
+
+    /// <summary>
+    /// Probes the open-flowsheet bridge instead of trusting the token alone: a host/port
+    /// mismatch used to show "ready" while every live_* call got HttpListener's 404 page.
+    /// </summary>
+    public async Task<string> GetLiveStatusAsync(CancellationToken ct)
+    {
+        if (!Tools.Bridge.HasToken) return "waiting for the flowsheet token";
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(1));
+            var (ok, _) = await Tools.Bridge.GetAsync("/api/check", timeout.Token);
+            return ok ? "ready" : "unreachable";
+        }
+        catch
+        {
+            return "unreachable";
+        }
     }
 
     public async ValueTask DisposeAsync()

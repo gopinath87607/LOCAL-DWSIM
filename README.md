@@ -1,11 +1,20 @@
-﻿## DWSIM - Open Source Process Simulator
+﻿## LOCAL-DWSIM - Local Process Simulator
 Copyright 2008-2026 Daniel Wagner Oliveira de Medeiros and contributors
 
-DWSIM is a software for modeling, simulating, and optimizing steady-state and dynamic chemical processes.
+LOCAL-DWSIM is a local build of DWSIM for modeling, simulating, and optimizing steady-state
+and dynamic chemical processes, with a native AI assistant beside the flowsheet canvas.
+
+It is based on the open-source DWSIM project created by **Daniel Wagner Oliveira de Medeiros
+(DanWBR)** and developed with contributions from the DWSIM community. All credit for the
+simulation engine, unit operations, thermodynamics and original user interface belongs to them.
+
+- Original project: https://dwsim.org
+- Upstream source: https://github.com/DanWBR/dwsim10
 
 ### License
 
-DWSIM is licensed under the GNU General Public License (GPL) Version 3.
+LOCAL-DWSIM is distributed under the same licence as DWSIM, the GNU General Public License
+(GPL) Version 3. The original copyright notices and third-party acknowledgements are retained.
 
 See COPYING for more information.
 
@@ -75,10 +84,3 @@ dotnet run --project tools/DWSIM.MCPServer -- --stdio
 
 `--http --port 5000` serves the same tools over SSE instead. It sits on the automation and fluent
 APIs and on nothing else.
-
-### Donations
-
-- Patreon: https://patreon.com/dwsim
-- GitHub Sponsors: https://github.com/sponsors/DanWBR
-- Buy-me-a-coffee: https://www.buymeacoffee.com/dwsim
-- Bitcoin tips are welcome at bc1qf37y47vfk5wzxqpyh39y7th32x6lja0h0gc383

@@ -19,7 +19,7 @@ Imports System.Threading.Tasks
 Imports DWSIM.Interfaces
 Imports DWSIM.Interfaces.Enums
 
-' This is the open, cross-platform launcher for the DWSIM Assistant. It registers the menu entries,
+' This is the open, cross-platform launcher for the LOCAL-DWSIM Assistant. It registers the menu entries,
 ' starts the flowsheet HTTP bridge and the assistant server, and hands the assistant's page to the
 ' host to show on a docked panel. The assistant server itself is a separate program reached over a
 ' local HTTP connection; see LICENSE-NOTICE.txt. The WinForms launcher of the Windows edition, which
@@ -38,13 +38,13 @@ Public Class Handler
 
     Public ReadOnly Property Description As String Implements IExtenderCollection.Description
         Get
-            Return "AI Assistant for DWSIM"
+            Return "AI Assistant for LOCAL-DWSIM"
         End Get
     End Property
 
     Public ReadOnly Property DisplayText As String Implements IExtenderCollection.DisplayText
         Get
-            Return "DWSIM Assistant"
+            Return "LOCAL-DWSIM Assistant"
         End Get
     End Property
 
@@ -86,7 +86,7 @@ Public Class AIAssistantExtender
 
     Sub New()
 
-        ' the log and the flowsheet's object menu offer "Ask the DWSIM Assistant" through this
+        ' the log and the flowsheet's object menu offer "Ask the LOCAL-DWSIM Assistant" through this
         GlobalSettings.Settings.AskAssistant = AddressOf AskFromDWSIM
 
     End Sub
@@ -115,7 +115,7 @@ Public Class AIAssistantExtender
 
     Public ReadOnly Property DisplayText As String Implements IExtender.DisplayText
         Get
-            Return "DWSIM Assistant"
+            Return "LOCAL-DWSIM Assistant"
         End Get
     End Property
 
@@ -203,7 +203,7 @@ Public Class AIAssistantExtender
 
         Dim fs = Flowsheet
 
-        fs.ShowMessage("Starting the DWSIM Assistant...", IFlowsheet.MessageType.Information)
+        fs.ShowMessage("Starting the LOCAL-DWSIM Assistant...", IFlowsheet.MessageType.Information)
 
         ' waiting for the server on the thread that draws the window is what froze the interface
         Task.Run(Sub()
@@ -218,14 +218,14 @@ Public Class AIAssistantExtender
 
                      If Not ReportExportHelper.EnsurePythonServerRunning() Then
                          fs.ShowMessage(
-                             "The DWSIM Assistant server did not start. Check that AIAssistantFiles " &
+                             "The LOCAL-DWSIM Assistant server did not start. Check that AIAssistantFiles " &
                              "sits next to the extension.", IFlowsheet.MessageType.GeneralError)
                          Return
                      End If
 
                      Dim url = "http://localhost:5834/?token=" & ReportExportHelper.AssistantToken
 
-                     fs.DisplayWebPanel("DWSIM Assistant", url)
+                     fs.DisplayWebPanel("LOCAL-DWSIM Assistant", url)
 
                  End Sub)
 
@@ -257,13 +257,13 @@ Public Class SettingsHandler
 
     Public ReadOnly Property Description As String Implements IExtenderCollection.Description
         Get
-            Return "AI Assistant for DWSIM"
+            Return "AI Assistant for LOCAL-DWSIM"
         End Get
     End Property
 
     Public ReadOnly Property DisplayText As String Implements IExtenderCollection.DisplayText
         Get
-            Return "DWSIM Assistant Settings"
+            Return "LOCAL-DWSIM Assistant Settings"
         End Get
     End Property
 
@@ -309,7 +309,7 @@ Public Class AIAssistantSettingsExtender
 
     Public ReadOnly Property DisplayText As String Implements IExtender.DisplayText
         Get
-            Return "DWSIM Assistant Settings"
+            Return "LOCAL-DWSIM Assistant Settings"
         End Get
     End Property
 
@@ -349,7 +349,7 @@ Public Class AIAssistantSettingsExtender
 
                      Dim url = "http://localhost:5834/settings?token=" & ReportExportHelper.AssistantToken
 
-                     fs.DisplayWebPanel("DWSIM Assistant Settings", url)
+                     fs.DisplayWebPanel("LOCAL-DWSIM Assistant Settings", url)
                  End Sub)
 
     End Sub

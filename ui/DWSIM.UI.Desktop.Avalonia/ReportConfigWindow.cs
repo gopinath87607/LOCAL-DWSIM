@@ -199,7 +199,7 @@ namespace DWSIM.UI.Desktop.Avalonia
             IncludeLiquid2Props = _liquid2.IsChecked == true,
             IncludeAqueousProps = _aqueous.IsChecked == true,
             IncludeSolidProps = _solid.IsChecked == true,
-            ProductVersion = "DWSIM 10"
+            ProductVersion = "LOCAL-DWSIM 10"
         };
 
         private void ViewReport()
@@ -228,7 +228,7 @@ namespace DWSIM.UI.Desktop.Avalonia
             var file = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Export Report",
-                SuggestedFileName = "DWSIM_Report." + ext,
+                SuggestedFileName = "LOCAL-DWSIM_Report." + ext,
                 DefaultExtension = ext,
                 FileTypeChoices = new[]
                 {

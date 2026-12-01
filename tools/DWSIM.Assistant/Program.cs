@@ -45,7 +45,10 @@ app.Use(async (context, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.MapGet("/api/status", () => Results.Ok(new
+app.MapGet("/api/status", async (CancellationToken ct) =>
+{
+    var live = await runtime.GetLiveStatusAsync(ct);
+    return Results.Ok(new
 {
     version = "1.0.0",
     activeProfile = runtime.Config.ActiveProfile,
@@ -61,7 +64,7 @@ app.MapGet("/api/status", () => Results.Ok(new
                   !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(p.ApiKeyEnv)))
     }),
     mcp = runtime.Tools.McpStatus,
-    live = runtime.Tools.LiveStatus,
+    live,
     voice = new
     {
         enabled = runtime.Config.Voice.Enabled,
@@ -70,7 +73,8 @@ app.MapGet("/api/status", () => Results.Ok(new
         voice = runtime.Config.Voice.TtsVoice
     },
     tools = runtime.Tools.DescribeTools()
-}));
+});
+});
 
 app.MapGet("/api/config", () => Results.Ok(new
 {
@@ -113,6 +117,22 @@ app.MapPost("/api/session", (SessionRequest request) =>
 });
 
 app.MapGet("/api/tools", () => Results.Ok(runtime.Tools.DescribeTools()));
+
+// Local diagnostic for the live flowsheet bridge: confirms the panel handed the server a token
+// and that the routes the live_* tools call actually answer. Never returns the token itself.
+app.MapGet("/api/debug/bridge", async (CancellationToken ct) =>
+{
+    var (ok, body) = await runtime.Tools.Bridge.GetAsync("/api/summary", ct);
+    var (uiOk, uiBody) = await runtime.Tools.Bridge.GetAsync("/api/ui-context", ct);
+    var (sectionOk, sectionBody) = await runtime.Tools.Bridge.GetAsync("/api/section-types", ct);
+    return Results.Ok(new
+    {
+        hasToken = runtime.Tools.Bridge.HasToken,
+        summary = new { ok, body = ToolSupport.Truncate(body, 1500) },
+        uiContext = new { ok = uiOk, body = ToolSupport.Truncate(uiBody, 1500) },
+        sectionTypes = new { ok = sectionOk, body = ToolSupport.Truncate(sectionBody, 3000) }
+    });
+});
 
 app.MapPost("/api/chat", async (ChatRequest request, HttpContext context) =>
 {
@@ -232,6 +252,12 @@ app.MapGet("/api/voice/health", async (HttpContext context) =>
     var (ok, body) = await runtime.Voice.ProbeAsync(
         runtime.Config.Voice.TtsUrl, "/health", context.RequestAborted);
     return Results.Ok(new { ok, detail = ToolSupport.Truncate(body, 3000) });
+});
+
+app.MapGet("/api/voice/voices", async (HttpContext context) =>
+{
+    var (live, voices, source) = await runtime.Voice.ListVoicesAsync(context.RequestAborted);
+    return Results.Ok(new { live, source, voices });
 });
 
 app.MapGet("/api/voices", async (HttpContext context) =>

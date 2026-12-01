@@ -297,7 +297,7 @@ public sealed class ToolGateway : IAsyncDisposable
         if (!_config.Bridge.Enabled) return;
 
         AddLive("live_flowsheet_summary",
-            "Summarize the flowsheet open in DWSIM: compounds, property package, object counts and status.",
+            "Summarize the flowsheet open in LOCAL-DWSIM: compounds, property package, object counts and status.",
             Schema(new()), false,
             (_, ct) => _bridge.GetAsync("/api/summary", ct));
 
@@ -327,14 +327,21 @@ public sealed class ToolGateway : IAsyncDisposable
             (_, ct) => _bridge.GetAsync("/api/flowsheet/dof", ct));
 
         AddLive("live_list_property_packages",
-            "List the thermodynamic property packages available in this DWSIM installation.",
+            "List the thermodynamic property packages available in this LOCAL-DWSIM installation.",
             Schema(new()), false,
             (_, ct) => _bridge.GetAsync("/api/property-packages", ct));
 
         AddLive("live_list_sections",
-            "List the sections (groups of units) created in the open flowsheet, with their ports.",
+            "List the sections (groups of units) already created in the open flowsheet, with their ports. " +
+            "For the section types you can create, call live_list_section_types.",
             Schema(new()), false,
             (_, ct) => _bridge.GetAsync("/api/list-sections", ct));
+
+        AddLive("live_list_section_types",
+            "List the section types that live_add_section can create on the open flowsheet " +
+            "(legacy sections and FluentAPI units, including component_separator and chromatography_column).",
+            Schema(new()), false,
+            (_, ct) => _bridge.GetAsync("/api/section-types", ct));
 
         AddLive("live_get_object_property",
             "Read one property of one object in the open flowsheet, e.g. PROP_MS_0 on a stream.",
@@ -355,7 +362,7 @@ public sealed class ToolGateway : IAsyncDisposable
             });
 
         AddLive("live_get_ui_context",
-            "What the user is looking at in DWSIM: the selected objects, the open editor and recent errors.",
+            "What the user is looking at in LOCAL-DWSIM: the selected objects, the open editor and recent errors.",
             Schema(new()), false,
             (_, ct) => _bridge.GetAsync("/api/ui-context", ct));
 
@@ -392,11 +399,14 @@ public sealed class ToolGateway : IAsyncDisposable
             });
 
         AddLive("live_add_section",
-            "Add a section (a ready-made group of unit operations) to the open flowsheet. " +
-            "section_type names the section and section_id is the tag you will use to connect and remove it.",
+            "Add a section (a single unit plus its standard feed/product streams) to the open flowsheet. " +
+            "section_type names the section and section_id is the tag you will use to connect and remove it. " +
+            "Call live_list_section_types first; common types include component_separator, " +
+            "chromatography_column, heater, cooler, pump, compressor, expander, valve, mixer, splitter, " +
+            "separation_flash, distillation, heat_exchanger and reaction_cstr.",
             Schema(new()
             {
-                ["section_type"] = Prop("string", "The section type, e.g. the name the bridge's section catalog uses."),
+                ["section_type"] = Prop("string", "The section type, from live_list_section_types."),
                 ["section_id"] = Prop("string", "A unique id for this section."),
                 ["params"] = Prop("object", "Optional section parameters.")
             }, "section_type", "section_id"),
@@ -568,13 +578,13 @@ public sealed class ToolGateway : IAsyncDisposable
     private void BuildStartTools()
     {
         AddLive("start_list_simulations",
-            "List what is available on the DWSIM start page: recent files, sample simulations, case-library " +
+            "List what is available on the LOCAL-DWSIM start page: recent files, sample simulations, case-library " +
             "entries and FOSSEE flowsheets. Read this before recommending a simulation to open.",
             Schema(new()), false,
             (_, ct) => _shell.GetAsync("/api/shell/list", ct));
 
         AddLive("start_open_simulation",
-            "Open a simulation from the DWSIM start page. kind is recent, sample, case or fossee; " +
+            "Open a simulation from the LOCAL-DWSIM start page. kind is recent, sample, case or fossee; " +
             "pass path for recent/sample and title for case/fossee.",
             Schema(new()
             {
@@ -594,7 +604,7 @@ public sealed class ToolGateway : IAsyncDisposable
             });
 
         AddLive("start_new_simulation",
-            "Create a new blank DWSIM simulation from the start page.",
+            "Create a new blank LOCAL-DWSIM simulation from the start page.",
             Schema(new()), true,
             (_, ct) => _shell.PostAsync("/api/shell/new", "{}", ct));
     }

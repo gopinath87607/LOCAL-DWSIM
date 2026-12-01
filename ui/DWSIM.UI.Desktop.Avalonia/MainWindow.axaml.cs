@@ -251,7 +251,7 @@ public partial class MainWindow : Window
             bool install = DWSIM.GlobalSettings.Settings.AutomaticUpdates && info.CanInstall;
             var text = DWSIM.SharedClasses.UpdateCheck.Describe(info, current);
             if (DWSIM.GlobalSettings.Settings.AutomaticUpdates && !info.CanInstall)
-                text += "\n\nThis copy of DWSIM is portable, so it is updated by hand from the release page.";
+                text += "\n\nThis copy of LOCAL-DWSIM is portable, so it is updated by hand from the release page.";
 
             var body = new TextBlock
             {
@@ -305,7 +305,7 @@ public partial class MainWindow : Window
             DWSIM.SharedClasses.UpdateCheck.PendingInstaller = installer;
             if (await ConfirmAsync("Install Update",
                     DWSIM.SharedClasses.UpdateCheck.InstallDescription() +
-                    "\n\nClose DWSIM now? If you choose No, the update is installed when you close DWSIM."))
+                    "\n\nClose LOCAL-DWSIM now? If you choose No, the update is installed when you close LOCAL-DWSIM."))
                 Close();
         }
         catch { }
@@ -388,7 +388,7 @@ public partial class MainWindow : Window
 
     private async System.Threading.Tasks.Task ConfirmExitAsync()
     {
-        if (!await ConfirmAsync("Exit DWSIM", "There are open simulations. Are you sure you want to close DWSIM? Unsaved changes will be lost.")) return;
+        if (!await ConfirmAsync("Exit LOCAL-DWSIM", "There are open simulations. Are you sure you want to close LOCAL-DWSIM? Unsaved changes will be lost.")) return;
         _exitConfirmed = true;
         Close();
     }
@@ -498,12 +498,6 @@ public partial class MainWindow : Window
         LnkLearning.Click += (_, _) => OpenUrl("https://dwsim.org/wiki/index.php?title=Category:Tutorials");
         LnkPublications.Click += (_, _) => OpenUrl("https://dwsim.org/wiki/index.php?title=Literature");
         LnkApiDocs.Click += (_, _) => OpenUrl("https://dwsim.org/help/api/");
-
-        // Support
-        BtnSupportPatreon.Click += (_, _) => OpenUrl("https://www.patreon.com/cw/dwsim/membership");
-        BtnSponsorGitHub.Click += (_, _) => OpenUrl("https://github.com/sponsors/DanWBR");
-        BtnSponsorPatreon.Click += (_, _) => OpenUrl("https://www.patreon.com/join/dwsim?");
-        BtnSponsorCoffee.Click += (_, _) => OpenUrl("https://www.buymeacoffee.com/dwsim");
 
         // FOSSEE
         BtnFosseeProject.Click += (_, _) => OpenUrl("https://dwsim.fossee.in/flowsheeting-project");
@@ -905,7 +899,7 @@ public partial class MainWindow : Window
         var missing = info.MissingComponents;
         var message = $"Title: {info.Title}\nCategory: {info.Category}\n\n" +
                       (missing.Count > 0
-                          ? "This case uses components of DWSIM Patreon Edition that this DWSIM does not have: " + string.Join(", ", missing) +
+                          ? "This case uses components of the DWSIM Patreon Edition that LOCAL-DWSIM does not have: " + string.Join(", ", missing) +
                             ". It will not open here.\n\nDownload and try to open it anyway?"
                           : "Download and open this case?");
 
@@ -1003,7 +997,6 @@ public partial class MainWindow : Window
         MenuAbout.Click += (_, _) => ShowAbout();
         MenuPrefs.Click += async (_, _) => { await new PreferencesWindow().ShowDialog(this); FlowsheetView.NotifyGlobalSettingsChanged(); };
         MenuUserGuide.Click += (_, _) => OpenUserGuide();
-        MenuHelpSupport.Click += (_, _) => OpenUrl("https://dwsim.org/wiki/index.php?title=Support");
         MenuHelpBug.Click += (_, _) => OpenUrl("https://github.com/DanWBR/dwsim10/issues");
         MenuHelpWebsite.Click += (_, _) => OpenUrl("https://dwsim.org");
 
@@ -1027,7 +1020,6 @@ public partial class MainWindow : Window
         IconHelper.Set(MenuExit,        "✖");          // heavy X
         IconHelper.Set(MenuPrefs,       "⚙");          // gear
         IconHelper.Set(MenuUserGuide,   "\U0001F4D6"); // open book
-        IconHelper.Set(MenuHelpSupport, "❤");          // heart
         IconHelper.Set(MenuHelpBug,     "\U0001F41B"); // bug
         IconHelper.Set(MenuHelpWebsite, "\U0001F310"); // globe
         IconHelper.Set(MenuAbout,       "ℹ");          // info
@@ -1181,8 +1173,8 @@ public partial class MainWindow : Window
     /// once the simulation has been saved, mirroring the classic Windows title bar.</summary>
     private static string FormatTitle(FlowsheetView view) =>
         view.FilePath != null
-            ? $"DWSIM - {view.DisplayName} ({view.FilePath})"
-            : $"DWSIM - {view.DisplayName}";
+            ? $"LOCAL-DWSIM - {view.DisplayName} ({view.FilePath})"
+            : $"LOCAL-DWSIM - {view.DisplayName}";
 
     private FlowsheetView AddDocument(string title)
     {
@@ -1242,16 +1234,13 @@ public partial class MainWindow : Window
         }
 
         MenuHost.Content = view != null ? view.FlowsheetMenu : BaseMenu;
-        Title = view != null ? FormatTitle(view) : "DWSIM";
+        Title = view != null ? FormatTitle(view) : "LOCAL-DWSIM";
 
         // the extension buttons follow the active flowsheet: show its set, and none on the welcome
         // screen, so opening and closing simulations does not leave stale buttons on the strip
         if (MenuBarExtensions != null)
         {
             MenuBarExtensions.Children.Clear();
-            // The Support button is persistent: it rides the strip on the welcome screen and on every
-            // flowsheet, to the left of the flowsheet's own extension buttons (e.g. the assistant).
-            if (BtnSupportPatreon != null) MenuBarExtensions.Children.Add(BtnSupportPatreon);
             if (view != null)
                 foreach (var button in view.ExtensionButtons)
                     MenuBarExtensions.Children.Add(button);
@@ -1267,7 +1256,6 @@ public partial class MainWindow : Window
     {
         if (ActiveFlowsheet != view || MenuBarExtensions == null) return;
         MenuBarExtensions.Children.Clear();
-        if (BtnSupportPatreon != null) MenuBarExtensions.Children.Add(BtnSupportPatreon);
         foreach (var button in view.ExtensionButtons)
             MenuBarExtensions.Children.Add(button);
     }
@@ -1353,11 +1341,11 @@ public partial class MainWindow : Window
         var top = TopLevel.GetTopLevel(this)!;
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open DWSIM Simulation",
+            Title = "Open LOCAL-DWSIM Simulation",
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("DWSIM Simulation")
+                new FilePickerFileType("LOCAL-DWSIM Simulation")
                 {
                     Patterns = new[] { "*.dwxmz", "*.dwxml", "*.xml" }
                 },

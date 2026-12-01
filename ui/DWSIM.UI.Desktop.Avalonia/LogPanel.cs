@@ -50,7 +50,7 @@ public sealed class LogPanel : DockPanel
     private int _count;
 
     /// <summary>
-    /// Hands a message to the DWSIM Assistant; set by the flowsheet window. The action shows only while
+    /// Hands a message to the LOCAL-DWSIM Assistant; set by the flowsheet window. The action shows only while
     /// the assistant's extension is loaded.
     /// </summary>
     public Action<string>? AskAssistant { get; set; }
@@ -78,7 +78,7 @@ public sealed class LogPanel : DockPanel
         copyBtn.HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Stretch;
         _askBtn = ToolButton("Ask the Assistant", (_, _) => AskSelected());
         _askBtn.HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Stretch;
-        ToolTip.SetTip(_askBtn, "Ask the DWSIM Assistant about the selected message");
+        ToolTip.SetTip(_askBtn, "Ask the LOCAL-DWSIM Assistant about the selected message");
         toolbar.Children.Add(clearBtn);
         toolbar.Children.Add(copyBtn);
         toolbar.Children.Add(_askBtn);
@@ -169,7 +169,7 @@ public sealed class LogPanel : DockPanel
         var copy = new MenuItem { Header = "Copy Information" };
         copy.Click += async (_, _) => await CopySelectedAsync();
 
-        _askItem = new MenuItem { Header = "Ask the DWSIM Assistant" };
+        _askItem = new MenuItem { Header = "Ask the LOCAL-DWSIM Assistant" };
         _askItem.Click += (_, _) => AskSelected();
 
         menu.Items.Add(clear);

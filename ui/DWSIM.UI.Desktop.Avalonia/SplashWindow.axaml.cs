@@ -23,7 +23,7 @@ public partial class SplashWindow : Window
     {
         // Version
         var ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
-        var versionText = $"Version {ver}";
+        var versionText = $"LOCAL-DWSIM version {ver}";
         versionText += Environment.Is64BitProcess
             ? " (Avalonia Cross-Platform UI, 64-bit)"
             : " (Avalonia Cross-Platform UI, 32-bit)";
@@ -38,29 +38,18 @@ public partial class SplashWindow : Window
             ? ((AssemblyCopyrightAttribute)attrs[0]).Copyright
             : "Copyright © 2026 Daniel Wagner and contributors";
 
-        // Patrons placeholder until async load completes
-        LblPatrons.Text = "Special thanks to the following Patrons/Sponsors: Loading...";
+        LblCredit.Text =
+            "LOCAL-DWSIM is a local build of the open-source DWSIM process simulator. " +
+            "All credit for the simulation engine, unit operations and original user " +
+            "interface belongs to Daniel Wagner O. de Medeiros and the DWSIM contributors.";
     }
 
     private void OnOpened(object? sender, EventArgs e)
     {
-        // Background task: load patrons + user compounds, enforce the minimum display time, then close
+        // Background task: load user compounds, enforce the minimum display time, then close
         Task.Run(() =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-
-            // Load patrons list
-            try
-            {
-                var patronsList = Patrons.GetShortList();
-                Dispatcher.UIThread.Post(() =>
-                    LblPatrons.Text = "Special thanks to the following Patrons/Sponsors: " + patronsList);
-            }
-            catch
-            {
-                Dispatcher.UIThread.Post(() =>
-                    LblPatrons.Text = "Special thanks to all our Patrons and Sponsors!");
-            }
 
             // Load user compound databases
             LoadUserCompounds();

@@ -192,7 +192,7 @@ namespace DWSIM.UI.Shared.Avalonia
         }
         public static String CreateDesc()
         {
-            return "Welcome to DWSIM Simulator!\n\nAfter this tutorial is complete, you can click on the first button on the top bar to create a new simulation, erasing the contents of the current flowsheet.";
+            return "Welcome to LOCAL-DWSIM!\n\nAfter this tutorial is complete, you can click on the first button on the top bar to create a new simulation, erasing the contents of the current flowsheet.";
         }
         public static String LoadTitle()
         {

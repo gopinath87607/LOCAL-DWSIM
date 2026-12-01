@@ -400,7 +400,7 @@ public sealed class FlowsheetDockFactory : Factory
             Id = "WebPanel",
             Title = title,
             Content = panel,
-            CanClose = true,
+            CanClose = false,
             CanPin = false,
             CanFloat = false,
             Proportion = 0.32

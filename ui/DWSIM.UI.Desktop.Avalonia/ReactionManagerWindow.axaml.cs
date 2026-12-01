@@ -244,7 +244,7 @@ public partial class ReactionManagerWindow : Window
         {
             Title = "Export Reaction",
             SuggestedFileName = rxn.Name + ".dwrxm",
-            FileTypeChoices = new[] { new FilePickerFileType("DWSIM Reaction") { Patterns = new[] { "*.dwrxm" } } }
+            FileTypeChoices = new[] { new FilePickerFileType("LOCAL-DWSIM Reaction") { Patterns = new[] { "*.dwrxm" } } }
         });
         var path = file?.TryGetLocalPath();
         if (string.IsNullOrEmpty(path)) return;
@@ -262,7 +262,7 @@ public partial class ReactionManagerWindow : Window
         {
             Title = "Import Reactions",
             AllowMultiple = true,
-            FileTypeFilter = new[] { new FilePickerFileType("DWSIM Reaction") { Patterns = new[] { "*.dwrxm" } } }
+            FileTypeFilter = new[] { new FilePickerFileType("LOCAL-DWSIM Reaction") { Patterns = new[] { "*.dwrxm" } } }
         });
         if (files.Count == 0) return;
 

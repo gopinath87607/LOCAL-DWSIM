@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -10,6 +11,8 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace DWSIM.Assistant.Voice;
+
+public sealed record VoiceOption(string Id, string Name, string Group);
 
 /// <summary>
 /// Speech through OpenAI-compatible audio endpoints. The default target is the user's local
@@ -22,9 +25,147 @@ public sealed class VoiceProxy
     private readonly AssistantConfig _config;
     private readonly ConcurrentDictionary<string, Recording> _recordings = new();
 
+    /// <summary>The voices voice_server_gpu3.py ships with, used when the server is not running.</summary>
+    private static readonly VoiceOption[] BuiltInVoices = BuildBuiltInVoices();
+
+    private static VoiceOption[] BuildBuiltInVoices()
+    {
+        var list = new List<VoiceOption>();
+
+        void AddGroup(string group, params string[] ids)
+        {
+            var label = HumanizeGroup(group);
+            foreach (var id in ids) list.Add(new VoiceOption(id, id, label));
+        }
+
+        AddGroup("american_female", "af_alloy", "af_aoede", "af_bella", "af_heart",
+            "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah", "af_sky");
+        AddGroup("american_male", "am_adam", "am_echo", "am_liam", "am_michael");
+        AddGroup("british_female", "bf_emma", "bf_isabella");
+        AddGroup("british_male", "bm_george", "bm_lewis");
+
+        return list.ToArray();
+    }
+
+    private static string HumanizeGroup(string group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return "Voices";
+        var text = group.Replace('_', ' ').Trim();
+        return char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
     public VoiceProxy(AssistantConfig config)
     {
         _config = config;
+    }
+
+    /// <summary>
+    /// Reads every voice the configured TTS server offers. The local Kokoro server exposes
+    /// /voices as groups; OpenAI-compatible servers use /v1/audio/voices. If neither answers,
+    /// the full built-in Kokoro list is returned so the picker is never empty.
+    /// </summary>
+    public async Task<(bool live, IReadOnlyList<VoiceOption> voices, string source)> ListVoicesAsync(
+        CancellationToken ct)
+    {
+        string origin;
+        try
+        {
+            origin = new Uri(_config.Voice.TtsUrl).GetLeftPart(UriPartial.Authority);
+        }
+        catch
+        {
+            return (false, BuiltInVoices, "built-in");
+        }
+
+        foreach (var path in new[] { "/voices", "/v1/audio/voices" })
+        {
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(2));
+                using var response = await Http.GetAsync(origin + path, timeout.Token);
+                if (!response.IsSuccessStatusCode) continue;
+
+                var body = await response.Content.ReadAsStringAsync(timeout.Token);
+                var parsed = ParseVoices(body);
+                if (parsed.Count > 0)
+                    return (true, parsed, path == "/voices" ? "local server" : "OpenAI-compatible server");
+            }
+            catch
+            {
+                // Try the next shape, then the built-in list.
+            }
+        }
+
+        return (false, BuiltInVoices, "built-in Kokoro list");
+    }
+
+    private static List<VoiceOption> ParseVoices(string body)
+    {
+        var voices = new List<VoiceOption>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Add(string id, string? name, string? group)
+        {
+            if (string.IsNullOrWhiteSpace(id) || !seen.Add(id)) return;
+            voices.Add(new VoiceOption(id, string.IsNullOrWhiteSpace(name) ? id : name, string.IsNullOrWhiteSpace(group) ? "Voices" : group));
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+
+            // Local voice_server_gpu3.py: {"american_female":["af_alloy", ...], ...}
+            if (root.ValueKind == JsonValueKind.Object &&
+                !root.TryGetProperty("voices", out _) && !root.TryGetProperty("data", out _))
+            {
+                foreach (var group in root.EnumerateObject())
+                {
+                    if (group.Value.ValueKind != JsonValueKind.Array) continue;
+                    foreach (var item in group.Value.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.String)
+                            Add(item.GetString() ?? "", null, HumanizeGroup(group.Name));
+                    }
+                }
+                return voices;
+            }
+
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                if (root.TryGetProperty("voices", out var list) || root.TryGetProperty("data", out list))
+                    root = list;
+            }
+
+            if (root.ValueKind != JsonValueKind.Array) return voices;
+
+            foreach (var item in root.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String)
+                {
+                    Add(item.GetString() ?? "", null, null);
+                    continue;
+                }
+                if (item.ValueKind != JsonValueKind.Object) continue;
+
+                var id = item.TryGetProperty("id", out var idValue) ? idValue.GetString()
+                    : item.TryGetProperty("voice_id", out var voiceId) ? voiceId.GetString()
+                    : item.TryGetProperty("name", out var nameValue) ? nameValue.GetString()
+                    : null;
+                var name = item.TryGetProperty("name", out var display) ? display.GetString() : id;
+                var group = item.TryGetProperty("group", out var groupValue) ? groupValue.GetString()
+                    : item.TryGetProperty("language", out var language) ? language.GetString()
+                    : null;
+                Add(id ?? "", name, group);
+            }
+        }
+        catch
+        {
+            // A non-JSON /voices response is not a voice list.
+        }
+
+        return voices;
     }
 
     public async Task<(bool ok, string text, string error)> TranscribeAsync(

@@ -12,9 +12,7 @@ The left-hand column groups everything that can be done before a simulation exis
 
 - **Documentation** - this user guide in HTML and PDF form, the online tutorials, the learning resources, the list of publications and the API documentation.
 
-- **Support/Sponsor** - GitHub Sponsors, Patreon and Buy Me a Coffee.
-
-- **Application** - Preferences and About DWSIM.
+- **Application** - Preferences and About LOCAL-DWSIM, including credit to the original DWSIM project and its author.
 
 The right-hand side has four tabs:
 

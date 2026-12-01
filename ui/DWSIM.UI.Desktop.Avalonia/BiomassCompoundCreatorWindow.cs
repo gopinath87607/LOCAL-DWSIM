@@ -200,7 +200,7 @@ public sealed class BiomassCompoundCreatorWindow : Window
             File.WriteAllText(path, JsonConvert.SerializeObject(compound, Formatting.Indented));
             _tbOutput.Text = path;
 
-            _status.Text = "Saved to " + path + ". Restart DWSIM to load the new compound.";
+            _status.Text = "Saved to " + path + ". Restart LOCAL-DWSIM to load the new compound.";
             _flowsheet?.ShowMessage("Biomass compound saved to " + path + ".",
                 IFlowsheet.MessageType.Information);
         }
@@ -230,7 +230,7 @@ public sealed class BiomassCompoundCreatorWindow : Window
             DefaultExtension = "json",
             FileTypeChoices = new[]
             {
-                new FilePickerFileType("DWSIM Compound JSON") { Patterns = new[] { "*.json" } }
+                new FilePickerFileType("Compound JSON") { Patterns = new[] { "*.json" } }
             }
         });
 

@@ -20,12 +20,16 @@ dotnet run --project ui/DWSIM.UI.Desktop.Avalonia
 
 A path passed on the command line opens as the first document.
 
-## What this build does not have
+## The LOCAL-DWSIM Assistant
 
-The AI assistant and the convergence enhancer panel belong to the Patreon edition and are not
-here. `MainWindow.InitializeSupport` stays: it looks for `DWSIM.Support.dll`
-next to the executable through reflection and does nothing when it is absent, so the same source
-builds both editions.
+The native AI assistant is part of this build. It opens on the welcome screen and docks beside
+the flowsheet canvas; it talks to the local assistant server in `tools/DWSIM.Assistant` and to the
+live-flowsheet bridge, and supports OpenAI- and Anthropic-format providers, local llama.cpp
+servers, and local speech-to-text and Kokoro text-to-speech through the user's voice server.
+
+`MainWindow.InitializeSupport` stays: it looks for `DWSIM.Support.dll` next to the executable
+through reflection and does nothing when it is absent, so the same source builds the open and
+Patreon editions.
 
 There is no embedded browser. The Inspector reports and the Markdown reports open in the system
 browser or show as text, which is the one HTML renderer every platform is guaranteed to have.

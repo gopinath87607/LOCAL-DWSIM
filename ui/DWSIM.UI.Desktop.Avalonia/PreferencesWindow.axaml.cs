@@ -416,7 +416,7 @@ public partial class PreferencesWindow : Window
         page.CreateAndAddLabelRow("Python.NET Interpreter Settings");
         page.CreateAndAddDescriptionRow(
             "Set the path of the Python 3.x dynamic library to enable integration with DWSIM. " +
-            "Restart DWSIM for the change to take effect.");
+            "Restart LOCAL-DWSIM for the change to take effect.");
 
         _pythonPath = page.CreateAndAddStringEditorRow("Python Library Path", S.PythonPath ?? "", null);
 

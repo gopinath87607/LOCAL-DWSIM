@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dac="clr-namespace:Dock.Avalonia.Controls;assembly=Dock.Avalonia"
              xmlns:dcp="clr-namespace:Dock.Controls.ProportionalStackPanel;assembly=Dock.Controls.ProportionalStackPanel"
-             xmlns:semi="https://irihi.tech/semi"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:themes="clr-namespace:Material.Styles.Themes;assembly=Material.Styles"
              x:Class="DWSIM.UI.Desktop.Avalonia.App"
              RequestedThemeVariant="Light">
 
@@ -42,6 +43,10 @@
           <SolidColorBrush x:Key="DetailsChipForeground">#1F4E8C</SolidColorBrush>
           <SolidColorBrush x:Key="DetailsWarningBackground">#FFF4E0</SolidColorBrush>
           <SolidColorBrush x:Key="DetailsWarningForeground">#8A5300</SolidColorBrush>
+          <LinearGradientBrush x:Key="WelcomeHeroBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#1A73E8" />
+            <GradientStop Offset="1" Color="#0B57D0" />
+          </LinearGradientBrush>
           <!-- Gradient action buttons (carried over from the mobile theme). -->
           <LinearGradientBrush x:Key="AppButtonBackground" StartPoint="0%,0%" EndPoint="0%,100%">
             <GradientStop Offset="0" Color="#FFFFFF" />
@@ -71,6 +76,10 @@
           <SolidColorBrush x:Key="DetailsChipForeground">#BBD3F2</SolidColorBrush>
           <SolidColorBrush x:Key="DetailsWarningBackground">#3A2E1A</SolidColorBrush>
           <SolidColorBrush x:Key="DetailsWarningForeground">#F0B45A</SolidColorBrush>
+          <LinearGradientBrush x:Key="WelcomeHeroBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#174EA6" />
+            <GradientStop Offset="1" Color="#0B3D91" />
+          </LinearGradientBrush>
           <!-- Gradient action buttons (carried over from the mobile theme). -->
           <LinearGradientBrush x:Key="AppButtonBackground" StartPoint="0%,0%" EndPoint="0%,100%">
             <GradientStop Offset="0" Color="#3A4150" />
@@ -100,16 +109,26 @@
   </Application.Resources>
 
   <Application.Styles>
-    <semi:SemiTheme Locale="en-US" />
+    <FluentTheme />
+    <themes:MaterialTheme PrimaryColor="Blue" SecondaryColor="Teal" />
+    <materialIcons:MaterialIconStyles />
     <DockFluentTheme DensityStyle="Normal" />
-    <semi:DataGridSemiTheme />
+    <!-- The IDE layout is fixed: Dock's pin/close/overflow chrome buttons are not used and
+         render as empty squares under the Material control templates. Template-scoped
+         selectors only reach the chrome's own buttons, never the tool content. -->
+    <Style Selector="dac|ToolChromeControl /template/ Button, dac|ToolChromeControl /template/ ToggleButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="dac|ToolTabStrip /template/ Button, dac|ToolTabStrip /template/ ToggleButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <!-- the script editor needs an explicit theme or it draws nothing -->
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
 
     <!-- =================================================================
-         Semi drives the look. What remains here is colour-agnostic density
+         Material drives the look. What remains here is colour-agnostic density
          carried over from the compact desktop layout, flat toolbars, and the
-         few theme-aware fixes the Semi swap needs (links, tabs, splitter).
+         few theme-aware fixes the Material swap needs (links, tabs, splitter).
          ================================================================= -->
 
     <!-- Menus and popup context menus render in their own popup layer and do not
@@ -385,6 +404,103 @@
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="Padding" Value="10,6" />
       <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <!-- LOCAL-DWSIM welcome screen: a gradient hero, cards for the main workflows and a
+         compact credit footer. The controls keep their original names and handlers. -->
+    <Style Selector="Border.welcomeHero">
+      <Setter Property="Background" Value="{DynamicResource WelcomeHeroBrush}" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Padding" Value="18" />
+    </Style>
+    <Style Selector="Button.heroPrimary">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="Foreground" Value="#0B57D0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+    </Style>
+    <Style Selector="Button.heroPrimary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E8F0FE" />
+    </Style>
+    <Style Selector="Button.heroSecondary">
+      <Setter Property="Background" Value="#33FFFFFF" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="#88FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+    </Style>
+    <Style Selector="Button.heroSecondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#55FFFFFF" />
+    </Style>
+    <Style Selector="Border.welcomeCard">
+      <Setter Property="Background" Value="{DynamicResource DetailsCardBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DetailsCardBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="Border.welcomeFooter">
+      <Setter Property="BorderBrush" Value="{DynamicResource DetailsCardBorder}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="2,12,2,2" />
+    </Style>
+    <Style Selector="TextBlock.welcomeCardTitle">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.welcomeHeroTitle">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="TextBlock.welcomeHeroText">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#E8F0FE" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.creditText">
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Opacity" Value="0.65" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Button.cardLink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.cardLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DetailsChipBackground}" />
+    </Style>
+    <Style Selector="Button.resourceChip">
+      <Setter Property="Background" Value="{DynamicResource DetailsChipBackground}" />
+      <Setter Property="Foreground" Value="{DynamicResource DetailsChipForeground}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.resourceChip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DetailsCardBorder}" />
     </Style>
 
     <Style Selector="TextBlock.welcomeHeader">

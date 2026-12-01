@@ -88,7 +88,11 @@ Public Class Server
         Try
 
             Server = New HttpListener()
+            ' The assistant's bridge URL is configurable and is 127.0.0.1 by default. HttpListener
+            ' matches on the Host header, so a localhost-only prefix answers that with its own
+            ' HTML 404 before any route sees the request (every live_* tool failed this way).
             Server.Prefixes.Add("http://localhost:5002/")
+            Server.Prefixes.Add("http://127.0.0.1:5002/")
             Server.Start()
             Console.WriteLine("[DWSIM HTTP] Listening at http://localhost:5002/")
 
@@ -1153,40 +1157,45 @@ Public Class Server
                     Threading.Thread.Sleep(500)
                 End While
 
-                ' Register section
-                sectionRegistry(secId) = info
-
-                ' Build response
-                Dim objsSb As New StringBuilder("[")
-                Dim oFirst As Boolean = True
-                Dim objList = DirectCast(info("objects"), List(Of String))
-                For Each oname In objList
-                    If Not oFirst Then objsSb.Append(",")
-                    objsSb.AppendFormat("""{0}""", EscJ(oname))
-                    oFirst = False
-                Next
-                objsSb.Append("]")
-
-                Dim portsSb As New StringBuilder("{")
-                Dim pFirst As Boolean = True
-                Dim portDict = DirectCast(info("ports"), Dictionary(Of String, String))
-                For Each kvp In portDict
-                    If Not pFirst Then portsSb.Append(",")
-                    portsSb.AppendFormat("""{0}"":""{1}""", EscJ(kvp.Key), EscJ(kvp.Value))
-                    pFirst = False
-                Next
-                portsSb.Append("}")
-
-                If exc1 Is Nothing Then
+                If exc1 IsNot Nothing Then
+                    ' Return the real failure. The old path read info("objects") here even when
+                    ' CreateSection had thrown, producing a misleading KeyError for the caller.
                     body = String.Format(
-                    "{{""success"":true,""section_id"":""{0}"",""section_type"":""{1}""," &
-                    """objects_created"":{2},""exposed_ports"":{3}}}",
-                    EscJ(secId), EscJ(secType), objsSb.ToString(), portsSb.ToString())
+                        "{{""success"":false,""section_id"":""{0}"",""section_type"":""{1}"",""error"":""{2}""}}",
+                        EscJ(secId), EscJ(secType), EscJ(exc1.GetBaseException().Message))
+                ElseIf info Is Nothing OrElse Not info.ContainsKey("objects") OrElse Not info.ContainsKey("ports") Then
+                    body = String.Format(
+                        "{{""success"":false,""section_id"":""{0}"",""section_type"":""{1}"",""error"":""the section builder returned no objects or ports""}}",
+                        EscJ(secId), EscJ(secType))
+                ElseIf DirectCast(info("objects"), List(Of String)).Count = 0 Then
+                    body = String.Format(
+                        "{{""success"":false,""section_id"":""{0}"",""section_type"":""{1}"",""error"":""unknown section_type; call live_list_section_types for the available types""}}",
+                        EscJ(secId), EscJ(secType))
                 Else
+                    sectionRegistry(secId) = info
+
+                    Dim objsSb As New StringBuilder("[")
+                    Dim oFirst As Boolean = True
+                    For Each oname In DirectCast(info("objects"), List(Of String))
+                        If Not oFirst Then objsSb.Append(",")
+                        objsSb.AppendFormat("""{0}""", EscJ(oname))
+                        oFirst = False
+                    Next
+                    objsSb.Append("]")
+
+                    Dim portsSb As New StringBuilder("{")
+                    Dim pFirst As Boolean = True
+                    For Each kvp In DirectCast(info("ports"), Dictionary(Of String, String))
+                        If Not pFirst Then portsSb.Append(",")
+                        portsSb.AppendFormat("""{0}"":""{1}""", EscJ(kvp.Key), EscJ(kvp.Value))
+                        pFirst = False
+                    Next
+                    portsSb.Append("}")
+
                     body = String.Format(
-                    "{{""success"":false,""section_id"":""{0}"",""section_type"":""{1}""," &
-                    """objects_created"":{2},""exposed_ports"":{3}}}",
-                    EscJ(secId), EscJ(secType), objsSb.ToString(), portsSb.ToString())
+                        "{{""success"":true,""section_id"":""{0}"",""section_type"":""{1}""," &
+                        """objects_created"":{2},""exposed_ports"":{3}}}",
+                        EscJ(secId), EscJ(secType), objsSb.ToString(), portsSb.ToString())
                 End If
 
                 ' ── POST /api/connect-sections ─────────────────────────────────────
@@ -1799,6 +1808,35 @@ Public Class Server
                 Next
                 secSb.Append("]")
                 body = String.Format("{{""sections"":{0}}}", secSb.ToString())
+
+                ' ── GET /api/section-types ──────────────────────────────────────────
+                ' The catalog live_add_section accepts. /api/list-sections only returns the
+                ' sections already created, which left the assistant guessing type names.
+            ElseIf req.HttpMethod = "GET" AndAlso path = "/api/section-types" Then
+
+                Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+                Dim typesSb As New StringBuilder("[")
+                Dim tFirst As Boolean = True
+                Dim addType As Action(Of String) =
+                    Sub(name As String)
+                        If String.IsNullOrWhiteSpace(name) OrElse Not seen.Add(name) Then Return
+                        If Not tFirst Then typesSb.Append(",")
+                        typesSb.AppendFormat("""{0}""", EscJ(name))
+                        tFirst = False
+                    End Sub
+
+                For Each name In {"separation_flash", "distillation", "absorption", "reaction_cstr",
+                                  "reaction_pfr", "reaction_conversion", "reaction_equilibrium",
+                                  "pump", "compressor", "expander", "heat_exchanger", "heater",
+                                  "cooler", "mixer", "splitter", "generic_script"}
+                    addType(name)
+                Next
+                For Each name In FluentSections.KnownSectionTypes
+                    addType(name)
+                Next
+
+                typesSb.Append("]")
+                body = String.Format("{{""section_types"":{0}}}", typesSb.ToString())
 
                 ' ── POST /api/auto-layout ─────────────────────────────────────────
             ElseIf req.HttpMethod = "POST" AndAlso path = "/api/auto-layout" Then

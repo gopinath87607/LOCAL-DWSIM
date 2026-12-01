@@ -1,4 +1,5 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:material="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:DWSIM.UI.Desktop.Avalonia"
              xmlns:ctrls="clr-namespace:DWSIM.UI.Desktop.Avalonia.Controls"
@@ -157,11 +158,10 @@
         <MenuItem Header="Online _Tutorials"       Name="MenuHelpTutorials" />
         <MenuItem Header="_User Guide (HTML)..."   Name="MenuHelpHtml" />
         <Separator />
-        <MenuItem Header="_Support"                Name="MenuHelpSupport" />
         <MenuItem Header="Report a _Bug"           Name="MenuHelpBug" />
-        <MenuItem Header="Go to DWSIM's _Website"  Name="MenuHelpWebsite" />
+        <MenuItem Header="Upstream DWSIM _Website" Name="MenuHelpWebsite" />
         <Separator />
-        <MenuItem Header="_About DWSIM..."         Name="MenuAbout" />
+        <MenuItem Header="_About LOCAL-DWSIM..."   Name="MenuAbout" />
       </MenuItem>
     </Menu>
 
@@ -171,33 +171,33 @@
     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" Padding="4,2">
       <StackPanel Orientation="Horizontal" Spacing="2">
 
-        <Button Name="BtnSave"    Classes="toolbar" ToolTip.Tip="Save"                        Content="💾" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button Name="BtnSimSettings" Classes="toolbar" ToolTip.Tip="Simulation Settings (Alt+M)" Content="⚙" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button Name="BtnUnitOpsExt"  Classes="toolbar" ToolTip.Tip="UnitOps Extensions"      Content="🧩" FontSize="{DynamicResource ToolbarIconSize}" />
+        <Button Name="BtnSave"    Classes="toolbar" ToolTip.Tip="Save" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="ContentSave" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button Name="BtnSimSettings" Classes="toolbar" ToolTip.Tip="Simulation Settings (Alt+M)" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Cog" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button Name="BtnUnitOpsExt"  Classes="toolbar" ToolTip.Tip="UnitOps Extensions" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Puzzle" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
 
         <Separator />
         <TextBlock Text="Steady-State Solver" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" Opacity="0.7" Margin="4,0,2,0" />
-        <ToggleButton Name="BtnCalculatorActive" Classes="toolbar" ToolTip.Tip="Flowsheet Calculator Active (F6)" Content="⏻" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button       Name="BtnSolveForce" Classes="toolbar" ToolTip.Tip="Force Solve"        Content="⏩" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button       Name="BtnSolve"      Classes="toolbar" ToolTip.Tip="Solve (F5)"         Content="▶" FontSize="{DynamicResource ToolbarIconSize}" Foreground="Green" />
-        <Button       Name="BtnStop"       Classes="toolbar" ToolTip.Tip="Abort"              Content="⏹" FontSize="{DynamicResource ToolbarIconSize}" Foreground="Red" />
+        <ToggleButton Name="BtnCalculatorActive" Classes="toolbar" ToolTip.Tip="Flowsheet Calculator Active (F6)" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Power" Width="16" Height="16" Foreground="{Binding $parent[ToggleButton].Foreground}" /></ToggleButton>
+        <Button       Name="BtnSolveForce" Classes="toolbar" ToolTip.Tip="Force Solve" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="FastForward" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button       Name="BtnSolve"      Classes="toolbar" ToolTip.Tip="Solve (F5)" FontSize="{DynamicResource ToolbarIconSize}" Foreground="Green"><material:MaterialIcon Kind="Play" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button       Name="BtnStop"       Classes="toolbar" ToolTip.Tip="Abort" FontSize="{DynamicResource ToolbarIconSize}" Foreground="Red"><material:MaterialIcon Kind="Stop" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
 
         <Separator />
-        <Button Name="BtnUndo"    Classes="toolbar" ToolTip.Tip="Undo (Ctrl+Z)" Content="↩" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button Name="BtnRedo"    Classes="toolbar" ToolTip.Tip="Redo (Ctrl+Y)" Content="↪" FontSize="{DynamicResource ToolbarIconSize}" />
+        <Button Name="BtnUndo"    Classes="toolbar" ToolTip.Tip="Undo (Ctrl+Z)" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Undo" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button Name="BtnRedo"    Classes="toolbar" ToolTip.Tip="Redo (Ctrl+Y)" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Redo" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
 
         <Separator />
         <TextBlock Text="Dynamics Solver" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" Opacity="0.7" Margin="4,0,2,0" />
-        <ToggleButton Name="BtnDynamicsMode" Classes="toolbar" ToolTip.Tip="Dynamic Mode Active/Inactive" Content="🕒" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button       Name="BtnDynManager"   Classes="toolbar" ToolTip.Tip="Dynamics Manager"   Content="📋" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button       Name="BtnDynIntegrator" Classes="toolbar" ToolTip.Tip="Integrator Controls" Content="⏱" FontSize="{DynamicResource ToolbarIconSize}" />
+        <ToggleButton Name="BtnDynamicsMode" Classes="toolbar" ToolTip.Tip="Dynamic Mode Active/Inactive" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="ClockOutline" Width="16" Height="16" Foreground="{Binding $parent[ToggleButton].Foreground}" /></ToggleButton>
+        <Button       Name="BtnDynManager"   Classes="toolbar" ToolTip.Tip="Dynamics Manager" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="ClipboardTextOutline" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button       Name="BtnDynIntegrator" Classes="toolbar" ToolTip.Tip="Integrator Controls" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="TimerOutline" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
 
         <Separator />
         <TextBlock Text="Flowsheet States" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" Opacity="0.7" Margin="4,0,2,0" />
         <ComboBox Name="CbStoredSolutions" Width="150" FontSize="{DynamicResource FontSizeSmall}" VerticalAlignment="Center" />
-        <Button Name="BtnStoreSolution"  Classes="toolbar" ToolTip.Tip="Store Current"    Content="➕" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button Name="BtnLoadSolution"   Classes="toolbar" ToolTip.Tip="Restore Selected" Content="♻" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button Name="BtnDeleteSolution" Classes="toolbar" ToolTip.Tip="Remove Selected"  Content="🗑" FontSize="{DynamicResource ToolbarIconSize}" />
+        <Button Name="BtnStoreSolution"  Classes="toolbar" ToolTip.Tip="Store Current" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="PlusCircle" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button Name="BtnLoadSolution"   Classes="toolbar" ToolTip.Tip="Restore Selected" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Restore" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button Name="BtnDeleteSolution" Classes="toolbar" ToolTip.Tip="Remove Selected" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Delete" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
 
       </StackPanel>
     </Border>
@@ -207,14 +207,14 @@
          grid/align/search group (toggled by View > Show Sub-Toolbar). -->
     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" Padding="4,2" Name="DrawingToolbarBorder">
       <WrapPanel Orientation="Horizontal">
-        <Button Name="BtnZoomIn"  Classes="toolbar" ToolTip.Tip="Zoom In"       Content="🔍+" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button Name="BtnZoomOut" Classes="toolbar" ToolTip.Tip="Zoom Out"      Content="🔍-" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button Name="BtnZoomFit" Classes="toolbar" ToolTip.Tip="Fit to Window" Content="⊡"  FontSize="{DynamicResource ToolbarIconSize}" />
+        <Button Name="BtnZoomIn"  Classes="toolbar" ToolTip.Tip="Zoom In" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="MagnifyPlus" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button Name="BtnZoomOut" Classes="toolbar" ToolTip.Tip="Zoom Out" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="MagnifyMinus" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <Button Name="BtnZoomFit" Classes="toolbar" ToolTip.Tip="Fit to Window"  FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="ArrowExpand" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
         <Button Name="BtnZoomReset" Classes="toolbar" ToolTip.Tip="Reset Zoom (100%)" Content="1:1" FontSize="{DynamicResource FontSizeSmall}" />
         <Border Classes="vdivider" />
-        <ToggleButton Name="BtnConnect" Classes="toolbar" ToolTip.Tip="Connect Objects (click source, then target)" Content="⇒" FontSize="{DynamicResource ToolbarIconSize}" />
-        <Button       Name="BtnDelete"  Classes="toolbar" ToolTip.Tip="Delete Selected Object (Del)" Content="✕" FontSize="{DynamicResource ToolbarIconSize}" Foreground="Red" />
-        <ToggleButton Name="BtnInspector" Classes="toolbar" ToolTip.Tip="Enable/Disable Inspector" Content="🔎" FontSize="{DynamicResource ToolbarIconSize}" />
+        <ToggleButton Name="BtnConnect" Classes="toolbar" ToolTip.Tip="Connect Objects (click source, then target)" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="ArrowRightThick" Width="16" Height="16" Foreground="{Binding $parent[ToggleButton].Foreground}" /></ToggleButton>
+        <Button       Name="BtnDelete"  Classes="toolbar" ToolTip.Tip="Delete Selected Object (Del)" FontSize="{DynamicResource ToolbarIconSize}" Foreground="Red"><material:MaterialIcon Kind="Close" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+        <ToggleButton Name="BtnInspector" Classes="toolbar" ToolTip.Tip="Enable/Disable Inspector" FontSize="{DynamicResource ToolbarIconSize}"><material:MaterialIcon Kind="Magnify" Width="16" Height="16" Foreground="{Binding $parent[ToggleButton].Foreground}" /></ToggleButton>
 
         <Border Classes="vdivider" />
 
@@ -226,14 +226,14 @@
           <CheckBox Name="ChkMultiSelect" Content="Multi-Select" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" />
           <Border Classes="vdivider" />
           <TextBlock Text="Align:" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" Margin="4,0,2,0" />
-          <Button Name="BtnAlignLeft"   Classes="subtoolbar" ToolTip.Tip="Align Lefts"   Content="⇤" />
-          <Button Name="BtnAlignCenter" Classes="subtoolbar" ToolTip.Tip="Align Centers" Content="⇔" />
-          <Button Name="BtnAlignRight"  Classes="subtoolbar" ToolTip.Tip="Align Rights"  Content="⇥" />
-          <Button Name="BtnAlignTop"    Classes="subtoolbar" ToolTip.Tip="Align Tops"    Content="⬆" />
-          <Button Name="BtnAlignMiddle" Classes="subtoolbar" ToolTip.Tip="Align Middles" Content="⇕" />
-          <Button Name="BtnAlignBottom" Classes="subtoolbar" ToolTip.Tip="Align Bottoms" Content="⬇" />
-          <Button Name="BtnEqualizeH"   Classes="subtoolbar" ToolTip.Tip="Equalize Horizontal Spacing" Content="↔" />
-          <Button Name="BtnEqualizeV"   Classes="subtoolbar" ToolTip.Tip="Equalize Vertical Spacing"   Content="↕" />
+          <Button Name="BtnAlignLeft"   Classes="subtoolbar" ToolTip.Tip="Align Lefts"><material:MaterialIcon Kind="AlignHorizontalLeft" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+          <Button Name="BtnAlignCenter" Classes="subtoolbar" ToolTip.Tip="Align Centers"><material:MaterialIcon Kind="AlignHorizontalCenter" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+          <Button Name="BtnAlignRight"  Classes="subtoolbar" ToolTip.Tip="Align Rights"><material:MaterialIcon Kind="AlignHorizontalRight" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+          <Button Name="BtnAlignTop"    Classes="subtoolbar" ToolTip.Tip="Align Tops"><material:MaterialIcon Kind="AlignVerticalTop" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+          <Button Name="BtnAlignMiddle" Classes="subtoolbar" ToolTip.Tip="Align Middles"><material:MaterialIcon Kind="AlignVerticalCenter" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+          <Button Name="BtnAlignBottom" Classes="subtoolbar" ToolTip.Tip="Align Bottoms"><material:MaterialIcon Kind="AlignVerticalBottom" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+          <Button Name="BtnEqualizeH"   Classes="subtoolbar" ToolTip.Tip="Equalize Horizontal Spacing"><material:MaterialIcon Kind="ArrowLeftRight" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
+          <Button Name="BtnEqualizeV"   Classes="subtoolbar" ToolTip.Tip="Equalize Vertical Spacing"><material:MaterialIcon Kind="ArrowUpDown" Width="16" Height="16" Foreground="{Binding $parent[Button].Foreground}" /></Button>
           <Border Classes="vdivider" />
           <TextBlock Text="Search:" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeSmall}" Margin="4,0,2,0" />
           <TextBox Name="TbSearch" Width="140" Watermark="Find object..." FontSize="{DynamicResource FontSizeSmall}"

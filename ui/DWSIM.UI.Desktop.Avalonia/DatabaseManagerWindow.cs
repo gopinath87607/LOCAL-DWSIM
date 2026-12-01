@@ -229,7 +229,7 @@ public sealed class DatabaseManagerWindow : Window
         {
             Title = "Add User Database",
             AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("DWSIM User Database") { Patterns = new[] { "*.xml" } } }
+            FileTypeFilter = new[] { new FilePickerFileType("LOCAL-DWSIM User Database") { Patterns = new[] { "*.xml" } } }
         });
 
         var path = files?.FirstOrDefault()?.Path?.LocalPath;
@@ -255,7 +255,7 @@ public sealed class DatabaseManagerWindow : Window
             Title = "New User Database",
             SuggestedFileName = "user_database.xml",
             DefaultExtension = "xml",
-            FileTypeChoices = new[] { new FilePickerFileType("DWSIM User Database") { Patterns = new[] { "*.xml" } } }
+            FileTypeChoices = new[] { new FilePickerFileType("LOCAL-DWSIM User Database") { Patterns = new[] { "*.xml" } } }
         });
 
         var path = file?.Path?.LocalPath;

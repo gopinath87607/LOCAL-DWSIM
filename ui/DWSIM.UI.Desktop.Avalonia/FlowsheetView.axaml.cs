@@ -794,11 +794,11 @@ public partial class FlowsheetView : UserControl
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open DWSIM Simulation",
+            Title = "Open LOCAL-DWSIM Simulation",
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("DWSIM Simulation")
+                new FilePickerFileType("LOCAL-DWSIM Simulation")
                 {
                     Patterns = new[] { "*.dwxmz", "*.dwxml", "*.xml" }
                 },
@@ -1144,13 +1144,13 @@ public partial class FlowsheetView : UserControl
 
         var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save DWSIM Simulation",
+            Title = "Save LOCAL-DWSIM Simulation",
             DefaultExtension = "dwxmz",
             SuggestedFileName = SimulationName,
             FileTypeChoices = new[]
             {
-                new FilePickerFileType("DWSIM Simulation (compressed)") { Patterns = new[] { "*.dwxmz" } },
-                new FilePickerFileType("DWSIM Simulation (XML)")        { Patterns = new[] { "*.dwxml" } },
+                new FilePickerFileType("LOCAL-DWSIM Simulation (compressed)") { Patterns = new[] { "*.dwxmz" } },
+                new FilePickerFileType("LOCAL-DWSIM Simulation (XML)")        { Patterns = new[] { "*.dwxml" } },
             }
         });
 
@@ -1652,7 +1652,6 @@ public partial class FlowsheetView : UserControl
 
         // Help
         IconHelper.Set(MenuHelpHtml,    "\U0001F4D6"); // open book
-        IconHelper.Set(MenuHelpSupport, "❤");     // heart
         IconHelper.Set(MenuHelpBug,     "\U0001F41B"); // bug
         IconHelper.Set(MenuHelpWebsite, "\U0001F310"); // globe
         IconHelper.Set(MenuAbout,       "ℹ");     // info
@@ -2389,7 +2388,6 @@ public partial class FlowsheetView : UserControl
         MenuHelpTutorials.Click += (_, _) => OpenUrl(DWSIM.Automation.FluentAPI.Diagnostics.FindingExplanations.TutorialsRoot);
         MenuHelpHtml.Click += (_, _) => OpenUrl(Path.Combine(
             AppDomain.CurrentDomain.BaseDirectory, "docs", "dwsim-help", "index.html"));
-        MenuHelpSupport.Click += (_, _) => OpenUrl("https://dwsim.org/wiki/index.php?title=Support");
         MenuHelpBug.Click += (_, _) => OpenUrl("https://github.com/DanWBR/dwsim10/issues");
         MenuHelpWebsite.Click += (_, _) => OpenUrl("https://dwsim.org");
 
@@ -2861,11 +2859,11 @@ public partial class FlowsheetView : UserControl
             };
             ctx.Items.Add(debug);
 
-            // only when the DWSIM Assistant is loaded and the object ended its calculation with an error
+            // only when the LOCAL-DWSIM Assistant is loaded and the object ended its calculation with an error
             if (simObj != null && DWSIM.GlobalSettings.Settings.AskAssistant != null &&
                 !string.IsNullOrWhiteSpace(simObj.ErrorMessage))
             {
-                var ask = new MenuItem { Header = "Ask the DWSIM Assistant Why It Failed", Icon = IconHelper.MIcon("\U0001F4AC") }; // speech balloon
+                var ask = new MenuItem { Header = "Ask the LOCAL-DWSIM Assistant Why It Failed", Icon = IconHelper.MIcon("\U0001F4AC") }; // speech balloon
                 ask.Click += (_, _) =>
                 {
                     // the assistant reads the object's own error
@@ -3158,7 +3156,7 @@ public partial class FlowsheetView : UserControl
     // Object palette population (ComboBox category selector + ListBox with icons)
     // -------------------------------------------------------------------------
 
-    /// <summary>One object of the palette: its name, icon and description, the Patreon access level
+    /// <summary>One object of the palette: its name, icon and description, the DWSIM Patreon Edition access level
     /// it needs (0 for one that anyone can use) and the industries it belongs to (none for a general one).</summary>
     private sealed record PaletteItem(string name, byte[]? icon, string? tip, int level = 0, string[]? industries = null);
 
@@ -3280,7 +3278,7 @@ public partial class FlowsheetView : UserControl
                 {
                     category = string.IsNullOrEmpty(thirdParty.GroupName) ? "Third-Party" : thirdParty.GroupName;
                 }
-                // Patreon, refining and bioprocess unit operations stay in the section of their
+                // Patreon Edition, refining and bioprocess unit operations stay in the section of their
                 // function (Reactors, Exchangers...); the industry buttons above the palette narrow
                 // the list down to one industry, as in the classic palette (SimulationObjectsPanel).
                 byte[]? iconBytes = null;
@@ -3643,8 +3641,8 @@ public partial class FlowsheetView : UserControl
         });
         badge.Child = row;
         global::Avalonia.Controls.ToolTip.SetTip(badge, locked
-            ? $"Needs a Patreon membership of Level {level} or higher"
-            : $"Patreon Level {level} unit operation, included in your membership");
+            ? $"Part of the DWSIM Patreon Edition (Level {level}); not included in LOCAL-DWSIM"
+            : $"DWSIM Patreon Edition unit operation (Level {level})");
     }
 
     private void RefreshPaletteBadges()
@@ -4433,7 +4431,7 @@ public partial class FlowsheetView : UserControl
         foreach (var collection in mform.Extenders)
             foreach (var item in collection.Collection)
                 if (item is DWSIM.Interfaces.IExtender ext &&
-                    string.Equals(ext.DisplayText, "DWSIM Assistant", StringComparison.OrdinalIgnoreCase))
+                    string.Equals(ext.DisplayText, "LOCAL-DWSIM Assistant", StringComparison.OrdinalIgnoreCase))
                     return ext;
 
         return null;

@@ -87,7 +87,7 @@ public partial class CompoundCreatorWindow : Window
             SuggestedFileName = "user_compounds.xml",
             DefaultExtension = "xml",
             ShowOverwritePrompt = false,
-            FileTypeChoices = new[] { new FilePickerFileType("DWSIM User Database") { Patterns = new[] { "*.xml" } } }
+            FileTypeChoices = new[] { new FilePickerFileType("LOCAL-DWSIM User Database") { Patterns = new[] { "*.xml" } } }
         });
         var path = file?.TryGetLocalPath();
         if (string.IsNullOrEmpty(path)) return;

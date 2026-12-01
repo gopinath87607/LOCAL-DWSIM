@@ -61,7 +61,7 @@ public sealed class LiveBridgeClient
             return (false, new System.Text.Json.Nodes.JsonObject
             {
                 ["error"] = "live bridge unavailable: " + ex.Message,
-                ["hint"] = "Open the DWSIM Assistant from the DWSIM Tools menu so the bridge is running."
+                ["hint"] = "Open the LOCAL-DWSIM Assistant from the LOCAL-DWSIM Tools menu so the bridge is running."
             }.ToJsonString());
         }
     }

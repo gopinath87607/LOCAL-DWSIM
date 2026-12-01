@@ -17,6 +17,15 @@ public partial class AboutWindow : Window
 {
 
     private const string Acknowledgements =
+        "LOCAL-DWSIM is a local fork of DWSIM and owes its engine, unit operations, " +
+        "thermodynamics and user interface to the original project.\n" +
+        "\n" +
+        "DWSIM was created by Daniel Wagner O. de Medeiros (DanWBR) and is developed with " +
+        "contributions from the DWSIM community. Original project: https://dwsim.org\n" +
+        "\n" +
+        "The original copyright notices, the GPL-3.0 licence and the third-party " +
+        "acknowledgements below are retained in full.\n" +
+        "\n" +
         "Some icons by Icons8. https://icons8.com/\n" +
         "\n" +
         "Some icons created by Freepik - https://www.flaticon.com/authors/freepik, " +
@@ -62,9 +71,6 @@ public partial class AboutWindow : Window
 
         TbAcknowledgements.Text = Acknowledgements;
 
-        // the patrons come from the licensing server, so they land when they land
-        LoadPatrons();
-
         BtnOK.Click += (_, _) => Close();
         BtnSite.Click += (_, _) => Open("https://dwsim.org");
     }
@@ -103,7 +109,7 @@ public partial class AboutWindow : Window
             catch (Exception) { }
         }
 
-        LblVersion.Text = "Version " + version;
+        LblVersion.Text = "LOCAL-DWSIM version " + version;
 
         try
         {
@@ -115,7 +121,7 @@ public partial class AboutWindow : Window
         var copyright = assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright;
 
         LblCopyright.Text = string.IsNullOrEmpty(copyright)
-            ? "Copyright © Daniel Wagner Oliveira de Medeiros"
+            ? "Copyright © Daniel Wagner Oliveira de Medeiros. All upstream copyrights retained."
             : copyright;
     }
 
@@ -168,37 +174,19 @@ public partial class AboutWindow : Window
         }
 
         TbLicense.Text =
-            "DWSIM is free software: you can redistribute it and/or modify it under the terms of " +
+            "LOCAL-DWSIM is based on DWSIM, Copyright © Daniel Wagner Oliveira de Medeiros " +
+            "and contributors, and is distributed under the same licence." + Environment.NewLine +
+            Environment.NewLine +
+            "This program is free software: you can redistribute it and/or modify it under the terms of " +
             "the GNU General Public License as published by the Free Software Foundation, either " +
             "version 3 of the License, or (at your option) any later version." + Environment.NewLine +
             Environment.NewLine +
-            "DWSIM is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; " +
+            "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; " +
             "without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR " +
             "PURPOSE. See the GNU General Public License for more details." + Environment.NewLine +
             Environment.NewLine +
-            "You should have received a copy of the GNU General Public License along with DWSIM. " +
+            "You should have received a copy of the GNU General Public License along with this program. " +
             "If not, see https://www.gnu.org/licenses/.";
-    }
-
-    private void LoadPatrons()
-    {
-        System.Threading.Tasks.Task.Run(() =>
-        {
-            string list;
-
-            try { list = DWSIM.SharedClasses.Patrons.GetList(); }
-            catch (Exception) { return; }
-
-            if (string.IsNullOrWhiteSpace(list)) return;
-
-            Dispatcher.UIThread.Post(() =>
-            {
-                TbAcknowledgements.Text =
-                    "A HUGE thank you to the following Patrons/Sponsors who made this release possible:" +
-                    Environment.NewLine + Environment.NewLine + list +
-                    Environment.NewLine + Environment.NewLine + Acknowledgements;
-            });
-        });
     }
 
     private static void Open(string url)

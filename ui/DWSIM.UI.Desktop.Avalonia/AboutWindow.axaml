@@ -1,7 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="DWSIM.UI.Desktop.Avalonia.AboutWindow"
-        Title="About DWSIM"
+        Title="About LOCAL-DWSIM"
         Width="720" Height="620"
         WindowStartupLocation="CenterOwner"
         CanResize="True">
@@ -16,8 +16,10 @@
                VerticalAlignment="Top" Margin="0,0,16,0" />
 
         <StackPanel Grid.Column="1" Spacing="3">
-          <TextBlock Text="DWSIM - Open Source Process Simulation, Modeling and Optimization"
+          <TextBlock Text="LOCAL-DWSIM - Local Process Simulation, Modeling and Optimization"
                      FontWeight="Bold" FontSize="14" TextWrapping="Wrap" />
+          <TextBlock Text="Based on DWSIM, created by Daniel Wagner O. de Medeiros (DanWBR)."
+                     FontSize="{DynamicResource FontSizeNormal}" TextWrapping="Wrap" />
           <TextBlock Name="LblVersion" FontSize="{DynamicResource FontSizeNormal}" />
           <TextBlock Name="LblCopyright" FontSize="{DynamicResource FontSizeNormal}" />
 
@@ -29,7 +31,7 @@
           </StackPanel>
 
           <TextBlock Name="LblLicense" FontSize="{DynamicResource FontSizeNormal}" TextWrapping="Wrap" Margin="0,4,0,0"
-                     Text="DWSIM is released under the terms of the GNU General Public License (GPL) version 3." />
+                     Text="LOCAL-DWSIM is released under the GNU General Public License (GPL) version 3, like the original DWSIM. The author's copyright and all upstream notices are retained." />
         </StackPanel>
 
       </Grid>

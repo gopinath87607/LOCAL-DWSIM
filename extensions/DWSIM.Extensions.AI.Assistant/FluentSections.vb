@@ -59,6 +59,8 @@ Public Class FluentSections
         Dim d As New Dictionary(Of String, SectionSpec)(StringComparer.OrdinalIgnoreCase)
         Add(d, "valve",                       "AddValve",                       1, 1, 0, 0, False)
         Add(d, "pipe",                        "AddPipe",                        1, 1, 0, 1, False)
+        Add(d, "component_separator",         "AddComponentSeparator",          1, 2, 0, 0, False)
+        Add(d, "componentseparator",          "AddComponentSeparator",          1, 2, 0, 0, False)
         Add(d, "tank",                        "AddTank",                        1, 1, 0, 0, False)
         Add(d, "orifice_plate",               "AddOrificePlate",                1, 1, 0, 0, False)
         Add(d, "filter",                      "AddFilter",                      1, 2, 0, 0, False)
@@ -81,6 +83,7 @@ Public Class FluentSections
         Add(d, "cell_lysis",                  "AddCellLysis",                   1, 1, 0, 0, False)
         Add(d, "centrifuge",                  "AddCentrifuge",                  1, 2, 0, 0, False)
         Add(d, "chromatography_column",       "AddChromatographyColumn",        1, 2, 0, 0, False)
+        Add(d, "chromatography",              "AddChromatographyColumn",        1, 2, 0, 0, False)
         Add(d, "crossflow_uf",                "AddCrossflowUF",                 1, 2, 0, 0, False)
         Add(d, "crystallizer",                "AddCrystallizer",                1, 2, 1, 0, False)
         ' Refining (Plus, gated)
@@ -142,9 +145,28 @@ Public Class FluentSections
         End Get
     End Property
 
+    ''' <summary>Normalises "ComponentSeparator", "component-separator" and "component separator" to a spec key.</summary>
+    Private Shared Function NormalizeType(value As String) As String
+        If String.IsNullOrWhiteSpace(value) Then Return ""
+        Dim s = value.Trim()
+        Dim sb As New Text.StringBuilder()
+        For i = 0 To s.Length - 1
+            Dim c = s(i)
+            If c = " "c OrElse c = "-"c Then
+                sb.Append("_"c)
+            ElseIf Char.IsUpper(c) AndAlso i > 0 AndAlso s(i - 1) <> "_"c AndAlso Not Char.IsUpper(s(i - 1)) Then
+                sb.Append("_"c).Append(Char.ToLowerInvariant(c))
+            Else
+                sb.Append(Char.ToLowerInvariant(c))
+            End If
+        Next
+        Return sb.ToString()
+    End Function
+
     ''' <summary>Returns True when the section type is handled by this dispatcher.</summary>
     Public Shared Function IsHandled(sectionType As String) As Boolean
-        Return sectionType IsNot Nothing AndAlso Specs.ContainsKey(sectionType)
+        Dim key = NormalizeType(sectionType)
+        Return key.Length > 0 AndAlso Specs.ContainsKey(key)
     End Function
 
     ''' <summary>
@@ -156,7 +178,8 @@ Public Class FluentSections
     Public Shared Function BuildSection(sim As IFlowsheet, sectionType As String, sectionId As String, paramsJson As String) As Dictionary(Of String, Object)
 
         Dim spec As SectionSpec = Nothing
-        If Not Specs.TryGetValue(sectionType, spec) Then
+        Dim key = NormalizeType(sectionType)
+        If Not Specs.TryGetValue(key, spec) Then
             Throw New InvalidOperationException("Unknown FluentAPI section type '" & sectionType & "'.")
         End If
 
