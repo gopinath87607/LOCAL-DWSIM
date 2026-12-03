@@ -90,12 +90,14 @@ jobs:
       - name: Add samples and distribution content
         run: |
           dest="publish/${{ matrix.rid }}"
-          mkdir -p "$dest/samples"
+          mkdir -p "$dest/samples" "$dest/tools"
           cp -r tests/flowsheets/. "$dest/samples/"
           cp -r content/addcomps "$dest/addcomps"
           cp content/readme.txt content/whatsnew.txt "$dest/"
           mkdir -p "$dest/docs"
           cp -r helpsystem/docs "$dest/docs/dwsim-help"
+          cp -r tools/DWSIM.HandControl tools/DWSIM.Model3DServer "$dest/tools/"
+          find "$dest/tools" -name '__pycache__' -type d -exec rm -rf {} +
 
       - name: Strip foreign-platform native libraries
         run: |
@@ -168,7 +170,17 @@ jobs:
           | local-dwsim-$version-osx-arm64.tar.gz | macOS Apple Silicon |
 
           Unpack the archive and run DWSIM.UI.Desktop.Avalonia (or the .exe on Windows).
-          The open AI assistant server is included under extenders/AIAssistantFiles/.
+          Includes the embedded AI Assistant server (extenders/AIAssistantFiles/),
+          bundled 3D CAD .glb assets (Assets/Models3D/), GPU Hand Control server
+          (tools/DWSIM.HandControl/), and local 3D Model Creator server
+          (tools/DWSIM.Model3DServer/).
+
+          Highlights in $version:
+          - 3D Flow Explorer with raycast-welded steel nozzles, bolted flanges, and obstacle-avoiding orthogonal piping
+          - GPU-accelerated Neural Hand Control (MediaPipe Tasks GestureRecognizer, 60 Hz smooth glide, live PiP webcam HUD)
+          - Local 3D Model Creator API supporting CAD / SD-Turbo + Hunyuan3D-2mini-turbo / TRELLIS
+          - Dedicated sidebar AI Models & Connections Hub for TTT/LLM, STT, TTS, Hand Control, and 3D Creator
+          - Workspace panel toggles, Focus Mode (F11), and silky smooth Avalonia theme
 
           Verify downloads with SHA256SUMS. LOCAL-DWSIM is based on DWSIM by
           Daniel Wagner O. de Medeiros (DanWBR) and contributors, and is distributed
