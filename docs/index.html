@@ -99,14 +99,15 @@
     <main>
       <section class="hero">
         <div>
-          <div class="eyebrow">Local build · GPL-3.0</div>
-          <h1>Process simulation with a native AI assistant.</h1>
+          <div class="eyebrow">LOCAL-DWSIM 10.5.0 · GPL-3.0</div>
+          <h1>Process simulation with local 3D, voice, vision &amp; AI.</h1>
           <p class="lead">
-            LOCAL-DWSIM keeps the DWSIM simulation engine and adds a dedicated AI chat window
-            beside the flowsheet canvas: live edits, 87 tools, local voice and a Material interface.
+            LOCAL-DWSIM pairs the DWSIM chemical engineering engine with a native AI assistant (87 tools),
+            a real-time Z-buffered 3D Flow Explorer with raycast-welded piping, GPU hand-gesture control,
+            local Hunyuan3D-2mini asset generation, and local Parakeet STT + Kokoro TTS voice.
           </p>
           <div class="cta">
-            <a class="btn primary" href="https://github.com/gopinath87607/LOCAL-DWSIM/releases/latest">Download builds</a>
+            <a class="btn primary" href="https://github.com/gopinath87607/LOCAL-DWSIM/releases/latest">Download v10.5.0 builds</a>
             <a class="btn ghost" href="https://github.com/gopinath87607/LOCAL-DWSIM">Source on GitHub</a>
             <a class="btn ghost" href="https://github.com/gopinath87607/LOCAL-DWSIM/actions/workflows/local-build.yml">Build status</a>
           </div>
@@ -129,46 +130,50 @@
 
       <section class="grid" aria-label="Features">
         <div class="feature">
-          <h3>Dedicated chat window</h3>
-          <p>A native assistant panel on the start page and beside every flowsheet, not a browser tab.</p>
+          <h3>3D Flow Explorer &amp; welded piping</h3>
+          <p>Real Z-buffered .glb plant views with raycast-welded steel nozzles, bolted flanges, and obstacle-avoiding orthogonal pipes.</p>
         </div>
         <div class="feature">
-          <h3>Live flowsheet editing</h3>
-          <p>Add units, connect streams, set feeds and solve on the real, interactive canvas.</p>
+          <h3>GPU 60 Hz hand control</h3>
+          <p>MediaPipe Tasks GestureRecognizer with 60 Hz smooth glide, pinch zoom, pan, view presets, and live PiP webcam HUD.</p>
         </div>
         <div class="feature">
-          <h3>87 tools</h3>
-          <p>MCP, live-flowsheet, start-page and unit-conversion tools in one assistant.</p>
+          <h3>Local 3D model creator</h3>
+          <p>Swap or generate custom industrial .glb equipment locally via CAD, SD-Turbo + Hunyuan3D-2mini, or TRELLIS APIs.</p>
         </div>
         <div class="feature">
-          <h3>Local and hosted models</h3>
-          <p>OpenAI- and Anthropic-format providers, llama.cpp, Maya and Strata.</p>
+          <h3>AI Models &amp; Connections Hub</h3>
+          <p>Dedicated sidebar hub to configure and live-test all 5 modalities: TTT/LLM, STT, TTS, Hand Control, and 3D Creator.</p>
         </div>
         <div class="feature">
-          <h3>Hands-free voice</h3>
-          <p>Local speech-to-text and Kokoro text-to-speech with wake-word control.</p>
+          <h3>Live editing &amp; 87 tools</h3>
+          <p>Native AI assistant panel on the start page and beside every flowsheet with MCP tools, Focus Mode (F11), and panel expanders.</p>
         </div>
         <div class="feature">
-          <h3>LD identity</h3>
-          <p>The LOCAL-DWSIM mark on the app icon, splash, assistant and documentation.</p>
+          <h3>Hands-free local voice</h3>
+          <p>Local NVIDIA Parakeet STT and Kokoro-82M text-to-speech with wake-word control over standard OpenAI audio endpoints.</p>
         </div>
       </section>
 
       <section class="band" id="screenshots">
         <h2>Screenshots</h2>
-        <p class="sub">The assistant is the main workspace, so it leads.</p>
+        <p class="sub">Silky smooth desktop theme, real-time 3D plant explorer, and unified 5-modality AI Models Hub.</p>
         <div class="gallery">
-          <figure class="shot wide" style="margin:0">
+          <figure class="shot" style="margin:0; grid-column: 1 / -1;">
+            <img src="images/flow3d-plant.png" alt="LOCAL-DWSIM 3D Flow Explorer with neural 3D equipment, orthogonal piping, and native AI assistant">
+            <figcaption><strong>3D Flow Explorer &amp; silky workbench</strong> — real .glb distillation columns and pumps, unified Equipment Index, Focus Mode toggles, and native AI assistant.</figcaption>
+          </figure>
+          <figure class="shot" style="margin:0; grid-column: 1 / -1;">
+            <img src="images/ai-models-hub.png" alt="LOCAL-DWSIM AI Models and Connections Hub showing all 5 modalities connected">
+            <figcaption><strong>AI Models &amp; Connections Hub</strong> — dedicated sidebar dashboard with live health checks for TTT/LLM, Parakeet STT, Kokoro TTS, ML Hand Control, and 3D Model Creator.</figcaption>
+          </figure>
+          <figure class="shot" style="margin:0">
             <img src="images/assistant-chat.png" alt="The full LOCAL-DWSIM Assistant chat window">
-            <figcaption><strong>Dedicated assistant chat</strong> — the full window with model, tools, status, messages and input.</figcaption>
+            <figcaption><strong>Dedicated assistant chat</strong> — model selector, live tools, voice status, and simulation chat.</figcaption>
           </figure>
           <figure class="shot" style="margin:0">
             <img src="images/splash.png" alt="LOCAL-DWSIM splash screen">
             <figcaption><strong>Splash</strong> — the LD mark and orbit.</figcaption>
-          </figure>
-          <figure class="shot" style="margin:0">
-            <img src="images/icon.png" style="width:190px;margin:28px auto" alt="LOCAL-DWSIM LD icon">
-            <figcaption><strong>LD icon</strong> — the LOCAL-DWSIM mark.</figcaption>
           </figure>
         </div>
       </section>
