@@ -105,7 +105,7 @@ public sealed class VoiceProxy
         var voices = new List<VoiceOption>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        void Add(string id, string? name, string? group)
+        void Add(string id, string name, string group)
         {
             if (string.IsNullOrWhiteSpace(id) || !seen.Add(id)) return;
             voices.Add(new VoiceOption(id, string.IsNullOrWhiteSpace(name) ? id : name, string.IsNullOrWhiteSpace(group) ? "Voices" : group));
@@ -240,8 +240,10 @@ public sealed class VoiceProxy
         try
         {
             var origin = new Uri(url).GetLeftPart(UriPartial.Authority);
-            using var response = await Http.GetAsync(origin + path, ct);
-            return (response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(ct));
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            using var response = await Http.GetAsync(origin + path, timeout.Token);
+            return (response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(timeout.Token));
         }
         catch (Exception ex)
         {
@@ -277,7 +279,8 @@ public sealed class VoiceProxy
             };
             var process = Process.Start(startInfo);
             if (process == null) return (false, null, "arecord did not start");
-            _recordings[id] = new Recording(process, path);
+            var stderrTask = process.StandardError.ReadToEndAsync();
+            _recordings[id] = new Recording(process, path, stderrTask);
             return (true, id, null);
         }
         catch (Exception ex)
@@ -321,8 +324,18 @@ public sealed class VoiceProxy
 
         try
         {
-            if (!File.Exists(recording.Path))
-                return (false, null, "the recording file was not written");
+            if (!File.Exists(recording.Path) || new FileInfo(recording.Path).Length == 0)
+            {
+                var detail = "";
+                try
+                {
+                    detail = (await recording.StderrTask.WaitAsync(TimeSpan.FromSeconds(1))).Trim();
+                }
+                catch { }
+                return (false, null, string.IsNullOrEmpty(detail)
+                    ? "the recording file was not written"
+                    : "recording failed: " + detail);
+            }
 
             await using var stream = File.OpenRead(recording.Path);
             var result = await TranscribeAsync(stream, "speech.wav", ct);
@@ -347,15 +360,19 @@ public sealed class VoiceProxy
         try
         {
             if (!recording.Process.HasExited)
-                Process.Start(new ProcessStartInfo("/bin/kill", $"-INT {recording.Process.Id}")
+            {
+                using var kill = Process.Start(new ProcessStartInfo("/bin/kill", $"-INT {recording.Process.Id}")
                 {
                     UseShellExecute = false
-                })?.WaitForExit(2000);
+                });
+                if (kill == null || !kill.WaitForExit(2000) || !recording.Process.WaitForExit(1000))
+                    recording.Process.Kill(entireProcessTree: true);
+            }
         }
         catch { }
         try { File.Delete(recording.Path); } catch { }
         recording.Process.Dispose();
     }
 
-    private sealed record Recording(Process Process, string Path);
+    private sealed record Recording(Process Process, string Path, Task<string> StderrTask);
 }

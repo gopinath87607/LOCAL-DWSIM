@@ -152,17 +152,32 @@ public sealed class OpenAIProvider : IChatProvider
 
                     foreach (var tc in toolCalls.EnumerateArray())
                     {
-                        var index = tc.TryGetProperty("index", out var ix) && ix.ValueKind == JsonValueKind.Number
-                            ? ix.GetInt32()
-                            : 0;
+                        var tcId = tc.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
+                            ? id.GetString()
+                            : null;
+                        int index;
+                        if (tc.TryGetProperty("index", out var ix) && ix.ValueKind == JsonValueKind.Number)
+                        {
+                            index = ix.GetInt32();
+                        }
+                        else if (!string.IsNullOrEmpty(tcId))
+                        {
+                            var existing = calls.FirstOrDefault(p => string.Equals(p.Value.Id, tcId, StringComparison.Ordinal));
+                            index = existing.Value != null ? existing.Key : calls.Count;
+                        }
+                        else
+                        {
+                            index = 0;
+                        }
+
                         if (!calls.TryGetValue(index, out var builder))
                         {
                             builder = new ToolCallBuilder();
                             calls[index] = builder;
                         }
 
-                        if (tc.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
-                            builder.Id = id.GetString();
+                        if (!string.IsNullOrEmpty(tcId))
+                            builder.Id = tcId;
                         if (tc.TryGetProperty("function", out var fn))
                         {
                             if (fn.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
@@ -215,7 +230,7 @@ public sealed class OpenAIProvider : IChatProvider
                 {
                     ["role"] = "tool",
                     ["tool_call_id"] = call.Id,
-                    ["content"] = result.Content
+                    ["content"] = result.Content ?? ""
                 });
             }
         }

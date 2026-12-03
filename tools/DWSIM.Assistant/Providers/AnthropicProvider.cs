@@ -31,9 +31,12 @@ public sealed class AnthropicProvider : IChatProvider
         {
             if (!string.IsNullOrWhiteSpace(_profile.ApiKey)) return _profile.ApiKey;
             if (!string.IsNullOrWhiteSpace(_profile.ApiKeyEnv))
-                return Environment.GetEnvironmentVariable(_profile.ApiKeyEnv);
+            {
+                var envKey = Environment.GetEnvironmentVariable(_profile.ApiKeyEnv);
+                if (!string.IsNullOrWhiteSpace(envKey)) return envKey;
+            }
             // Local Anthropic-compatible servers usually ignore the key, but the SDK wants one.
-            return "local";
+            return _profile.IsLocal || string.IsNullOrWhiteSpace(_profile.ApiKeyEnv) ? "local" : null;
         }
     }
 
@@ -50,13 +53,30 @@ public sealed class AnthropicProvider : IChatProvider
                 : _profile.BaseUrl.TrimEnd('/')
         };
 
-        var messages = new List<MessageParam>();
+        var normalized = new List<(string Role, StringBuilder Content)>();
         foreach (var turn in request.History)
         {
-            if (string.Equals(turn.Role, "user", StringComparison.OrdinalIgnoreCase))
-                messages.Add(new UserMessageParam { Content = turn.Content });
-            else if (string.Equals(turn.Role, "assistant", StringComparison.OrdinalIgnoreCase))
-                messages.Add(new AssistantMessageParam { Content = turn.Content });
+            var role = string.Equals(turn.Role, "assistant", StringComparison.OrdinalIgnoreCase)
+                ? "assistant"
+                : "user";
+            if (normalized.Count == 0 && role != "user") continue;
+            if (normalized.Count > 0 && normalized[^1].Role == role)
+            {
+                normalized[^1].Content.Append("\n\n").Append(turn.Content);
+            }
+            else
+            {
+                normalized.Add((role, new StringBuilder(turn.Content)));
+            }
+        }
+
+        var messages = new List<MessageParam>();
+        foreach (var (role, content) in normalized)
+        {
+            if (role == "user")
+                messages.Add(new UserMessageParam { Content = content.ToString() });
+            else
+                messages.Add(new AssistantMessageParam { Content = content.ToString() });
         }
 
         var tools = request.Tools.Select(ToAnthropicTool).ToList();
@@ -238,10 +258,17 @@ public sealed class AnthropicProvider : IChatProvider
     {
         var result = new Dictionary<string, JsonElement>();
         if (string.IsNullOrWhiteSpace(json)) return result;
-        using var doc = JsonDocument.Parse(json);
-        if (doc.RootElement.ValueKind != JsonValueKind.Object) return result;
-        foreach (var property in doc.RootElement.EnumerateObject())
-            result[property.Name] = property.Value.Clone();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return result;
+            foreach (var property in doc.RootElement.EnumerateObject())
+                result[property.Name] = property.Value.Clone();
+        }
+        catch (JsonException)
+        {
+            // Malformed tool arguments are reported back by the tool executor instead of aborting the stream.
+        }
         return result;
     }
 

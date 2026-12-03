@@ -92,6 +92,7 @@
 
   <ItemGroup>
     <Content Include="LOCAL-DWSIM_ico.ico" />
+    <Content Include="Assets\Models3D\*.glb" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--

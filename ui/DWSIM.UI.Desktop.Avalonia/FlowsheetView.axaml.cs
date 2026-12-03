@@ -244,6 +244,7 @@ public partial class FlowsheetView : UserControl
     private readonly StackPanel PaletteStack;
     private readonly ResultsViewerPanel ResultsPanel;
     private readonly MaterialStreamListPanel MaterialStreamsPanel;
+    private readonly Flowsheet3DExplorerControl Flow3DPanel;
     private readonly LogPanel LogList;
 
     private SpreadsheetPanel? _spreadsheet;
@@ -271,6 +272,12 @@ public partial class FlowsheetView : UserControl
 
         ResultsPanel = new ResultsViewerPanel();
         MaterialStreamsPanel = new MaterialStreamListPanel();
+        Flow3DPanel = new Flowsheet3DExplorerControl();
+        Flow3DPanel.ObjectSelected += name =>
+        {
+            if (!string.IsNullOrWhiteSpace(name) && _dockFactory?.IsDockVisible("LeftDock") == true)
+                OpenEditorFor(name);
+        };
         LogList = new LogPanel();
         LogList.AskAssistant = message =>
         {
@@ -356,6 +363,7 @@ public partial class FlowsheetView : UserControl
         _dockFactory = new FlowsheetDockFactory(
             editorContent: EditorHolder,
             canvasContent: _canvasHost,
+            flow3DContent: Flow3DPanel,
             paletteContent: paletteContent,
             logContent: LogList,
             resultsContent: ResultsPanel,
@@ -378,6 +386,32 @@ public partial class FlowsheetView : UserControl
         };
 
         MainDockHost.Child = _dockControl;
+        _dockFactory.DockVisibilityChanged += SyncPanelToggleButtons;
+        SyncPanelToggleButtons();
+
+        if (Environment.GetEnvironmentVariable("DWSIM_FOCUS_MODE") == "1")
+            Dispatcher.UIThread.Post(() => ToggleFocusMode(), DispatcherPriority.Loaded);
+        if (Environment.GetEnvironmentVariable("DWSIM_OPEN_MODELS_HUB") == "1")
+        {
+            _ = Task.Run(async () =>
+            {
+                var url = Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_URL");
+                if (string.IsNullOrWhiteSpace(url)) url = "http://localhost:5834";
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(1.5) };
+                for (var attempt = 0; attempt < 30; attempt++)
+                {
+                    try
+                    {
+                        using var r = await http.GetAsync(url.TrimEnd('/') + "/api/config");
+                        if (r.IsSuccessStatusCode) break;
+                    }
+                    catch { }
+                    await Task.Delay(500);
+                }
+                await Task.Delay(400);
+                Dispatcher.UIThread.Post(() => OpenAIModelsHub(), DispatcherPriority.Background);
+            });
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -473,6 +507,17 @@ public partial class FlowsheetView : UserControl
             else if (e.Key == Key.F1)
             {
                 OpenContextualHelp();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F11)
+            {
+                ToggleFocusMode();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && Flow3DPanel.IsVisible &&
+                     ReferenceEquals(_dockFactory?.Flow3DDocument, _dockFactory?.Find(d => d.Id == "DocumentDock").OfType<Dock.Model.Avalonia.Controls.DocumentDock>().FirstOrDefault()?.ActiveDockable))
+            {
+                Flow3DPanel.ExitSelectionAndFit();
                 e.Handled = true;
             }
             else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control) &&
@@ -836,6 +881,7 @@ public partial class FlowsheetView : UserControl
             // open object editors hold live grids; this is the engine's post-solve signal
             DWSIM.UI.Desktop.Editors.MaterialStreamTabbedEditor.RefreshAll();
             _watchPanel.RefreshValues();
+            Flow3DPanel.RefreshScene();
         };
         fs.OnUpdateOpenEditForms = RefreshSelectedObjectEditor;
         fs.OnCloseOpenEditForms = CloseAllEditors;
@@ -881,6 +927,7 @@ public partial class FlowsheetView : UserControl
             ResultsPanel.SetFlowsheet(fs);
             IntegratorPanel.SetFlowsheet(fs);
             DynManagerPanel.SetFlowsheet(fs);
+            Flow3DPanel.SetFlowsheet(fs);
             PopulatePalette(); // re-populate with icons from ObjectList
 
             SimulationName = fs.Options?.SimulationName ?? "";
@@ -997,6 +1044,7 @@ public partial class FlowsheetView : UserControl
             // open object editors hold live grids; this is the engine's post-solve signal
             DWSIM.UI.Desktop.Editors.MaterialStreamTabbedEditor.RefreshAll();
             _watchPanel.RefreshValues();
+            Flow3DPanel.RefreshScene();
         };
         fs.OnUpdateOpenEditForms = RefreshSelectedObjectEditor;
         fs.OnCloseOpenEditForms = CloseAllEditors;
@@ -1033,6 +1081,7 @@ public partial class FlowsheetView : UserControl
         ResultsPanel.SetFlowsheet(fs);
         IntegratorPanel.SetFlowsheet(fs);
         DynManagerPanel.SetFlowsheet(fs);
+        Flow3DPanel.SetFlowsheet(fs);
         PopulatePalette(); // re-populate with icons from ObjectList
 
         ApplyPreferredUnitSystem(fs);
@@ -2203,6 +2252,8 @@ public partial class FlowsheetView : UserControl
                 OpenEditorFor(name);
             }).Show();
         };
+        MenuAIModels.Click += (_, _) => OpenAIModelsHub();
+        BtnAIModelsHub.Click += (_, _) => OpenAIModelsHub();
         MenuInspector.Click += (_, _) =>
         {
             var w = new InspectorReportsWindow();
@@ -2261,10 +2312,26 @@ public partial class FlowsheetView : UserControl
             for (var i = 0; i < streamColorItems.Length; i++) streamColorItems[i].IsChecked = i == current;
         };
 
-        MenuShowEditor.Click += (_, _) => ToggleDockTool(_dockFactory?.EditorTool);
-        MenuShowPalette.Click += (_, _) => ToggleDockTool(_dockFactory?.PaletteTool);
-        MenuShowResults.Click += (_, _) => ToggleDockTool(_dockFactory?.LogTool);
+        MenuShow3DFlow.Click += (_, _) =>
+        {
+            if (_dockFactory?.Flow3DDocument != null)
+            {
+                _dockFactory.SetActiveDockable(_dockFactory.Flow3DDocument);
+                Flow3DPanel.RefreshScene();
+            }
+        };
+        MenuShowEditor.Click += (_, _) => ToggleDockPanel("LeftDock");
+        MenuShowPalette.Click += (_, _) => ToggleDockPanel("RightDock");
+        MenuShowResults.Click += (_, _) => ToggleDockPanel("BottomDock");
+        MenuShowAssistant.Click += (_, _) => ToggleDockPanel("AssistantDock");
+        MenuFocusMode.Click += (_, _) => ToggleFocusMode();
         MenuShowWatch.Click += (_, _) => _dockFactory?.ShowWatch();
+
+        BtnToggleEditor.Click += (_, _) => ToggleDockPanel("LeftDock");
+        BtnToggleLog.Click += (_, _) => ToggleDockPanel("BottomDock");
+        BtnTogglePalette.Click += (_, _) => ToggleDockPanel("RightDock");
+        BtnToggleAssistant.Click += (_, _) => ToggleDockPanel("AssistantDock");
+        BtnFocusMode.Click += (_, _) => ToggleFocusMode();
 
         MenuZoomIn.Click += (_, _) => ZoomIn();
         MenuZoomOut.Click += (_, _) => ZoomOut();
@@ -2463,6 +2530,9 @@ public partial class FlowsheetView : UserControl
 
         // Material streams tab - rebuild the full property table
         try { MaterialStreamsPanel.UpdateList(); } catch { }
+
+        // 3D Flow explorer tab - refresh operating metrics & colors
+        try { Flow3DPanel.RefreshScene(); } catch { }
     }
 
     // -------------------------------------------------------------------------
@@ -3699,29 +3769,61 @@ public partial class FlowsheetView : UserControl
     // View menu panel toggle helpers
     // -------------------------------------------------------------------------
 
-    /// <summary>
-    /// Stored proportions for dock panels that were hidden via the View menu.
-    /// When the user toggles a panel off, we save its Proportion here and set
-    /// it to 0 so the panel collapses. Toggling it back on restores the saved value.
-    /// </summary>
-    private readonly Dictionary<string, double> _savedProportions = new();
+    private bool _syncingPanelToggles;
 
-    private void ToggleDockTool(Dock.Model.Avalonia.Controls.Tool? tool)
+    private void ToggleDockPanel(string dockId)
     {
-        if (tool == null) return;
+        if (_syncingPanelToggles || _dockFactory == null) return;
+        _dockFactory.ToggleDock(dockId);
+        RefreshDockLayoutAfterToggle();
+    }
 
-        var id = tool.Id ?? tool.Title ?? "";
-        if (tool.Proportion > 0.01)
+    private void ToggleFocusMode()
+    {
+        if (_syncingPanelToggles || _dockFactory == null) return;
+        _dockFactory.ToggleFocusMode();
+        RefreshDockLayoutAfterToggle();
+    }
+
+    private void OpenAIModelsHub()
+    {
+        if (_dockFactory?.WebTool?.Content is AssistantChatPanel existing)
         {
-            // Currently visible - hide it
-            _savedProportions[id] = tool.Proportion;
-            tool.Proportion = 0;
+            existing.OpenSettings();
+            return;
         }
-        else
+        var url = Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_URL");
+        if (string.IsNullOrWhiteSpace(url)) url = "http://localhost:5834";
+        _ = AssistantChatPanel.OpenSettingsDialogAsync(
+            new Uri(url), TopLevel.GetTopLevel(this) as Window, onError: AppendLog);
+    }
+
+    private void RefreshDockLayoutAfterToggle()
+    {
+        _dockControl?.InvalidateMeasure();
+        _dockControl?.InvalidateArrange();
+        SyncPanelToggleButtons();
+        Dispatcher.UIThread.Post(() =>
         {
-            // Currently hidden - restore it
-            tool.Proportion = _savedProportions.TryGetValue(id, out var saved) ? saved : 0.20;
-            _savedProportions.Remove(id);
+            Flow3DPanel?.FitView();
+        }, DispatcherPriority.Render);
+    }
+
+    private void SyncPanelToggleButtons()
+    {
+        if (_dockFactory == null) return;
+        _syncingPanelToggles = true;
+        try
+        {
+            if (BtnToggleEditor != null) BtnToggleEditor.IsChecked = _dockFactory.IsDockVisible("LeftDock");
+            if (BtnToggleLog != null) BtnToggleLog.IsChecked = _dockFactory.IsDockVisible("BottomDock");
+            if (BtnTogglePalette != null) BtnTogglePalette.IsChecked = _dockFactory.IsDockVisible("RightDock");
+            if (BtnToggleAssistant != null) BtnToggleAssistant.IsChecked = _dockFactory.IsDockVisible("AssistantDock");
+            if (BtnFocusMode != null) BtnFocusMode.IsChecked = _dockFactory.IsFocusModeActive;
+        }
+        finally
+        {
+            _syncingPanelToggles = false;
         }
     }
 
@@ -4448,6 +4550,20 @@ public partial class FlowsheetView : UserControl
         // The DWSIM assistant is a native Avalonia panel, so it needs no WebKitGTK at all.
         if (IsAssistantPanel(url))
         {
+            var uri = new Uri(url);
+            var openSettings =
+                string.Equals(uri.AbsolutePath.TrimEnd('/'), "/settings", StringComparison.OrdinalIgnoreCase) ||
+                uri.Query.Contains("settings=1", StringComparison.OrdinalIgnoreCase);
+
+            if (openSettings)
+            {
+                if (_dockFactory.WebTool?.Content is AssistantChatPanel existing)
+                    existing.OpenSettings();
+                else
+                    _ = AssistantChatPanel.OpenSettingsDialogAsync(uri, TopLevel.GetTopLevel(this) as Window, onError: AppendLog);
+                return;
+            }
+
             if (_dockFactory.WebTool?.Content is AssistantChatPanel)
             {
                 _dockFactory.WebTool.Title = title;
@@ -4457,7 +4573,7 @@ public partial class FlowsheetView : UserControl
 
             try
             {
-                _dockFactory.OpenWebTool(title, new Uri(url));
+                _dockFactory.OpenWebTool(title, uri);
                 _dockControl?.InvalidateMeasure();
                 _dockControl?.InvalidateArrange();
             }

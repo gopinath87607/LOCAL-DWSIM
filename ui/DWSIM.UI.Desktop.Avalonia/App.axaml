@@ -3,6 +3,7 @@
              xmlns:dac="clr-namespace:Dock.Avalonia.Controls;assembly=Dock.Avalonia"
              xmlns:dcp="clr-namespace:Dock.Controls.ProportionalStackPanel;assembly=Dock.Controls.ProportionalStackPanel"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:assists="clr-namespace:Material.Styles.Assists;assembly=Material.Styles"
              xmlns:themes="clr-namespace:Material.Styles.Themes;assembly=Material.Styles"
              x:Class="DWSIM.UI.Desktop.Avalonia.App"
              RequestedThemeVariant="Light">
@@ -30,77 +31,119 @@
            active light/dark variant instead of a single hardcoded value. -->
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="PaletteHeaderBackground">#E6EBF5</SolidColorBrush>
-          <SolidColorBrush x:Key="DockTabForeground">#5A5A5A</SolidColorBrush>
-          <SolidColorBrush x:Key="DockTabForegroundSelected">#141414</SolidColorBrush>
-          <SolidColorBrush x:Key="TabSelectedAccent">#2E7CD6</SolidColorBrush>
-          <SolidColorBrush x:Key="LinkForeground">#1565C0</SolidColorBrush>
-          <SolidColorBrush x:Key="SplitterBrush">#C4C4C4</SolidColorBrush>
+          <SolidColorBrush x:Key="WindowSurfaceBackground">#F5F7FB</SolidColorBrush>
+          <SolidColorBrush x:Key="ToolbarSurfaceBackground">#FAFBFD</SolidColorBrush>
+          <SolidColorBrush x:Key="ToolbarSurfaceBorder">#E5E9F2</SolidColorBrush>
+          <SolidColorBrush x:Key="PaletteHeaderBackground">#EEF2F8</SolidColorBrush>
+          <SolidColorBrush x:Key="DockTabForeground">#526074</SolidColorBrush>
+          <SolidColorBrush x:Key="DockTabForegroundSelected">#0F172A</SolidColorBrush>
+          <SolidColorBrush x:Key="TabSelectedAccent">#2563EB</SolidColorBrush>
+          <SolidColorBrush x:Key="TabHoverBackground">#E8EEF8</SolidColorBrush>
+          <SolidColorBrush x:Key="LinkForeground">#2563EB</SolidColorBrush>
+          <SolidColorBrush x:Key="SplitterBrush">#E2E8F0</SolidColorBrush>
+          <SolidColorBrush x:Key="SplitterHoverBrush">#93C5FD</SolidColorBrush>
           <!-- Welcome screen details panel. -->
-          <SolidColorBrush x:Key="DetailsCardBackground">#F7F9FC</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsCardBorder">#E1E7F0</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsChipBackground">#EAF1FB</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsChipForeground">#1F4E8C</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsWarningBackground">#FFF4E0</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsWarningForeground">#8A5300</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsCardBackground">#FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsCardBorder">#E4E9F2</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsChipBackground">#EEF4FF</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsChipForeground">#1E40AF</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsWarningBackground">#FFF7E6</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsWarningForeground">#9A5B13</SolidColorBrush>
           <LinearGradientBrush x:Key="WelcomeHeroBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-            <GradientStop Offset="0" Color="#1A73E8" />
-            <GradientStop Offset="1" Color="#0B57D0" />
+            <GradientStop Offset="0" Color="#1E293B" />
+            <GradientStop Offset="0.55" Color="#1E3A8A" />
+            <GradientStop Offset="1" Color="#2563EB" />
           </LinearGradientBrush>
-          <!-- Gradient action buttons (carried over from the mobile theme). -->
+          <!-- Silky elevated action buttons -->
           <LinearGradientBrush x:Key="AppButtonBackground" StartPoint="0%,0%" EndPoint="0%,100%">
             <GradientStop Offset="0" Color="#FFFFFF" />
-            <GradientStop Offset="1" Color="#EFF3F9" />
+            <GradientStop Offset="1" Color="#F4F7FC" />
           </LinearGradientBrush>
           <LinearGradientBrush x:Key="AppButtonBackgroundHover" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#F5F9FF" />
-            <GradientStop Offset="1" Color="#E2EAF6" />
+            <GradientStop Offset="0" Color="#F8FAFF" />
+            <GradientStop Offset="1" Color="#E8F0FE" />
           </LinearGradientBrush>
           <LinearGradientBrush x:Key="AppButtonBackgroundPressed" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#DDE7F5" />
-            <GradientStop Offset="1" Color="#CFDCEF" />
+            <GradientStop Offset="0" Color="#E2ECFC" />
+            <GradientStop Offset="1" Color="#D6E4FA" />
           </LinearGradientBrush>
-          <SolidColorBrush x:Key="AppButtonBorder" Color="#D3DCE8" />
+          <SolidColorBrush x:Key="AppButtonBorder" Color="#DCE3EE" />
+          <SolidColorBrush x:Key="ToolbarIconForeground" Color="#475569" />
+          <SolidColorBrush x:Key="ToolbarHoverBackground" Color="#EBF0F8" />
+          <SolidColorBrush x:Key="ToolbarPressedBackground" Color="#DCE5F3" />
+          <SolidColorBrush x:Key="ToolbarCheckedBackground" Color="#E8F1FF" />
+          <SolidColorBrush x:Key="ToolbarCheckedBorder" Color="#BFDBFE" />
+          <SolidColorBrush x:Key="ToolbarCheckedForeground" Color="#1D4ED8" />
+          <LinearGradientBrush x:Key="AiHubPillBackground" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#EFF6FF" />
+            <GradientStop Offset="1" Color="#EEF2FF" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="AiHubPillHover" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#DBEAFE" />
+            <GradientStop Offset="1" Color="#E0E7FF" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="AiHubPillBorder" Color="#BFDBFE" />
+          <SolidColorBrush x:Key="AiHubPillForeground" Color="#1E40AF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="PaletteHeaderBackground">#2D2D30</SolidColorBrush>
-          <SolidColorBrush x:Key="DockTabForeground">#B4B4B4</SolidColorBrush>
-          <SolidColorBrush x:Key="DockTabForegroundSelected">#F2F2F2</SolidColorBrush>
-          <SolidColorBrush x:Key="TabSelectedAccent">#2E7CD6</SolidColorBrush>
-          <SolidColorBrush x:Key="LinkForeground">#5AA9E6</SolidColorBrush>
-          <SolidColorBrush x:Key="SplitterBrush">#3A3A3A</SolidColorBrush>
+          <SolidColorBrush x:Key="WindowSurfaceBackground">#0F141E</SolidColorBrush>
+          <SolidColorBrush x:Key="ToolbarSurfaceBackground">#151C2A</SolidColorBrush>
+          <SolidColorBrush x:Key="ToolbarSurfaceBorder">#232E42</SolidColorBrush>
+          <SolidColorBrush x:Key="PaletteHeaderBackground">#1A2333</SolidColorBrush>
+          <SolidColorBrush x:Key="DockTabForeground">#94A3B8</SolidColorBrush>
+          <SolidColorBrush x:Key="DockTabForegroundSelected">#F8FAFC</SolidColorBrush>
+          <SolidColorBrush x:Key="TabSelectedAccent">#3B82F6</SolidColorBrush>
+          <SolidColorBrush x:Key="TabHoverBackground">#1E293B</SolidColorBrush>
+          <SolidColorBrush x:Key="LinkForeground">#60A5FA</SolidColorBrush>
+          <SolidColorBrush x:Key="SplitterBrush">#222D40</SolidColorBrush>
+          <SolidColorBrush x:Key="SplitterHoverBrush">#3B82F6</SolidColorBrush>
           <!-- Welcome screen details panel. -->
-          <SolidColorBrush x:Key="DetailsCardBackground">#23272F</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsCardBorder">#3A4150</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsChipBackground">#2A3445</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsChipForeground">#BBD3F2</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsWarningBackground">#3A2E1A</SolidColorBrush>
-          <SolidColorBrush x:Key="DetailsWarningForeground">#F0B45A</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsCardBackground">#161E2E</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsCardBorder">#263348</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsChipBackground">#1E2D45</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsChipForeground">#BFDBFE</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsWarningBackground">#332714</SolidColorBrush>
+          <SolidColorBrush x:Key="DetailsWarningForeground">#FBBF24</SolidColorBrush>
           <LinearGradientBrush x:Key="WelcomeHeroBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-            <GradientStop Offset="0" Color="#174EA6" />
-            <GradientStop Offset="1" Color="#0B3D91" />
+            <GradientStop Offset="0" Color="#0F172A" />
+            <GradientStop Offset="0.55" Color="#1E3A8A" />
+            <GradientStop Offset="1" Color="#2563EB" />
           </LinearGradientBrush>
-          <!-- Gradient action buttons (carried over from the mobile theme). -->
+          <!-- Silky elevated action buttons -->
           <LinearGradientBrush x:Key="AppButtonBackground" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#3A4150" />
-            <GradientStop Offset="1" Color="#2C323D" />
+            <GradientStop Offset="0" Color="#263143" />
+            <GradientStop Offset="1" Color="#1D2636" />
           </LinearGradientBrush>
           <LinearGradientBrush x:Key="AppButtonBackgroundHover" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#454D5E" />
-            <GradientStop Offset="1" Color="#353C49" />
+            <GradientStop Offset="0" Color="#314056" />
+            <GradientStop Offset="1" Color="#253144" />
           </LinearGradientBrush>
           <LinearGradientBrush x:Key="AppButtonBackgroundPressed" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Offset="0" Color="#2A303B" />
-            <GradientStop Offset="1" Color="#22272F" />
+            <GradientStop Offset="0" Color="#1E2738" />
+            <GradientStop Offset="1" Color="#171E2C" />
           </LinearGradientBrush>
-          <SolidColorBrush x:Key="AppButtonBorder" Color="#4A5261" />
+          <SolidColorBrush x:Key="AppButtonBorder" Color="#334155" />
+          <SolidColorBrush x:Key="ToolbarIconForeground" Color="#CBD5E1" />
+          <SolidColorBrush x:Key="ToolbarHoverBackground" Color="#243146" />
+          <SolidColorBrush x:Key="ToolbarPressedBackground" Color="#2E3E58" />
+          <SolidColorBrush x:Key="ToolbarCheckedBackground" Color="#1E3A5F" />
+          <SolidColorBrush x:Key="ToolbarCheckedBorder" Color="#3B82F6" />
+          <SolidColorBrush x:Key="ToolbarCheckedForeground" Color="#93C5FD" />
+          <LinearGradientBrush x:Key="AiHubPillBackground" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#1E293B" />
+            <GradientStop Offset="1" Color="#1E3A5F" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="AiHubPillHover" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#27354C" />
+            <GradientStop Offset="1" Color="#244775" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="AiHubPillBorder" Color="#3B82F6" />
+          <SolidColorBrush x:Key="AiHubPillForeground" Color="#DBEAFE" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
 
-      <!-- Unify the Dock active/selected header look under Semi: the active tool-dock grip and
-           its title read white-on-accent, matching the centre document tab. These keys are the
-           ones the DockFluent tab/chrome templates resolve for their active/selected states. -->
-      <SolidColorBrush x:Key="DockSurfaceHeaderActiveBrush" Color="#2E7CD6" />
+      <!-- Unify the Dock active/selected header look with silky rounded blue-slate elegance. -->
+      <SolidColorBrush x:Key="DockSurfaceHeaderActiveBrush" Color="#2563EB" />
       <SolidColorBrush x:Key="DockTabActiveForegroundBrush" Color="White" />
       <SolidColorBrush x:Key="DockDocumentTabSelectedForegroundBrush" Color="White" />
       <SolidColorBrush x:Key="DockTabSelectedForegroundBrush" Color="White" />
@@ -148,6 +191,20 @@
 
     <Style Selector="Window">
       <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+      <Setter Property="Background" Value="{DynamicResource WindowSurfaceBackground}" />
+    </Style>
+
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="{DynamicResource ToolbarSurfaceBackground}" />
+      <Setter Property="Padding" Value="6,2" />
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
     </Style>
 
     <!-- The pruned custom TabControl template stretched its selected content to fill; Semi's
@@ -180,18 +237,21 @@
       <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
       <Setter Property="Padding" Value="{DynamicResource ControlPadding}" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
     </Style>
 
-    <!-- Gradient action buttons, carried over from the DWSIM 10 Mobile theme: a soft vertical
-         gradient, a light border and rounded corners, following the light/dark variant. Scoped
-         POSITIVELY to DWSIM's own content-button classes. Framework template buttons - the Dock
-         chrome pin/close, spinner up/down, and so on - carry none of these classes, so they never
-         pick up the gradient and stay flat; links and toolbar buttons keep their borderless styles. -->
+    <!-- Gradient action buttons: soft vertical gradient, delicate hairline border, silky rounded corners. -->
     <Style Selector="Button.panel, Button.dialog, Button.action, Button.tool, Button.wizard, Button.group">
       <Setter Property="Background" Value="{DynamicResource AppButtonBackground}" />
       <Setter Property="BorderBrush" Value="{DynamicResource AppButtonBorder}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style Selector="Button.panel:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dialog:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.action:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.wizard:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource AppButtonBackgroundHover}" />
@@ -204,9 +264,17 @@
     <Style Selector="ToggleButton">
       <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
       <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
     </Style>
     <Style Selector="TextBox">
       <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+      <Setter Property="CornerRadius" Value="8" />
     </Style>
     <!-- Semi centres the text of a text box vertically; a multi-line box starts its text at the top. -->
     <Style Selector="TextBox[AcceptsReturn=True]">
@@ -234,23 +302,41 @@
       <Setter Property="Margin" Value="0,3,0,3" />
     </Style>
 
-    <!-- Compact dock tab headers. Semi/DockFluent leave them tall; force a compact height. -->
+    <!-- Silky pill dock tab headers with smooth transitions. -->
     <Style Selector="dac|ToolTabStripItem">
       <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
-      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="Margin" Value="2,2" />
+      <Setter Property="CornerRadius" Value="7" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Foreground" Value="{DynamicResource DockTabForeground}" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="dac|ToolTabStripItem:pointerover">
+      <Setter Property="Background" Value="{DynamicResource TabHoverBackground}" />
     </Style>
     <Style Selector="dac|DocumentTabStripItem">
       <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
-      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Margin" Value="2,3" />
+      <Setter Property="CornerRadius" Value="8" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="Height" Value="{DynamicResource TabStripHeight}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <!-- The close X binds its fill to the item Foreground, so set it here (not only on the
-           title TextBlock) or the X is invisible. -->
       <Setter Property="Foreground" Value="{DynamicResource DockTabForeground}" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="dac|DocumentTabStripItem:pointerover">
+      <Setter Property="Background" Value="{DynamicResource TabHoverBackground}" />
     </Style>
 
     <!-- Under Semi the DockFluent tab foreground resolves to an invisible brush and the title
@@ -314,14 +400,20 @@
       <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
     </Style>
 
-    <!-- The proportional dock splitter needs a non-null background to be hit-testable, or it
-         cannot be dragged. Set the resize cursor per orientation: splitters in a horizontal
-         panel resize left/right, those in a vertical panel resize up/down. -->
+    <!-- Hairline silky splitters that softly highlight on hover. -->
     <Style Selector="dcp|ProportionalStackPanelSplitter">
       <Setter Property="Background" Value="{DynamicResource SplitterBrush}" />
-      <Setter Property="MinWidth" Value="4" />
-      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="MinWidth" Value="3" />
+      <Setter Property="MinHeight" Value="3" />
       <Setter Property="Cursor" Value="SizeWestEast" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="dcp|ProportionalStackPanelSplitter:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SplitterHoverBrush}" />
     </Style>
     <Style Selector="dcp|ProportionalStackPanel[Orientation=Vertical] > dcp|ProportionalStackPanelSplitter">
       <Setter Property="Cursor" Value="SizeNorthSouth" />
@@ -579,16 +671,15 @@
       <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
 
-    <!-- Flat, borderless icon buttons on the toolbars; the hover/pressed colours come from Semi
-         (so they follow the light/dark variant), only the geometry is set here. -->
+    <!-- Flat, borderless silky icon buttons on the toolbars (zero Material drop-shadow). -->
     <Style Selector="Button.toolbar, ToggleButton.toolbar">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="4" />
-      <!-- No vertical padding and no stretching: the emoji glyph line is taller than its font
-           size, so any fixed padding on top of it kept the buttons at their unscaled height
-           when the interface was scaled down. The scaled MinHeight alone sets the height. -->
-      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="assists:ShadowAssist.ShadowDepth" Value="Depth0" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolbarIconForeground}" />
+      <Setter Property="Padding" Value="6,4" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="MinWidth" Value="{DynamicResource ToolbarButtonMinSize}" />
       <Setter Property="MinHeight" Value="{DynamicResource ToolbarButtonMinSize}" />
@@ -596,38 +687,65 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <!-- A checked toolbar toggle (Calculator Active, Simultaneous Adjust, Connect, Dynamic Mode)
-         must read as "on". The base .toolbar style forces a transparent background, and Semi's own
-         template binds the content presenter's background to it and turns the checked glyph white,
-         so the white glyph landed on the transparent toolbar and the icon vanished. Paint the
-         checked fill directly on the content presenter Semi actually renders (PART_ContentPresenter),
-         with literal colours (a theme-dictionary DynamicResource resolved to nothing in this setter
-         context) - solid accent fill, white glyph - so the icon always contrasts with the bar. -->
+    <Style Selector="Button.toolbar:pointerover, ToggleButton.toolbar:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolbarHoverBackground}" />
+    </Style>
+    <Style Selector="Button.toolbar:pressed, ToggleButton.toolbar:pressed">
+      <Setter Property="Background" Value="{DynamicResource ToolbarPressedBackground}" />
+    </Style>
+    <Style Selector="ToggleButton.toolbar:checked">
+      <Setter Property="Background" Value="{DynamicResource ToolbarCheckedBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ToolbarCheckedBorder}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolbarCheckedForeground}" />
+    </Style>
     <Style Selector="ToggleButton.toolbar:checked /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#2E7CD6" />
-      <Setter Property="BorderBrush" Value="#2E7CD6" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource ToolbarCheckedBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ToolbarCheckedBorder}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolbarCheckedForeground}" />
     </Style>
     <Style Selector="ToggleButton.toolbar:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#3A88E0" />
-      <Setter Property="BorderBrush" Value="#3A88E0" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource AppButtonBackgroundHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ToolbarCheckedBorder}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolbarCheckedForeground}" />
     </Style>
     <Style Selector="ToggleButton.toolbar:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#2569BE" />
-      <Setter Property="BorderBrush" Value="#2569BE" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource AppButtonBackgroundPressed}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ToolbarCheckedBorder}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolbarCheckedForeground}" />
+    </Style>
+    <Style Selector="Button.aiHub">
+      <Setter Property="Background" Value="{DynamicResource AiHubPillBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AiHubPillBorder}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource AiHubPillForeground}" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="11,5" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="assists:ShadowAssist.ShadowDepth" Value="Depth0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.aiHub:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AiHubPillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AiHubPillBorder}" />
     </Style>
     <Style Selector="Button.subtoolbar, Button.nav, Button.compact">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="3" />
-      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="assists:ShadowAssist.ShadowDepth" Value="Depth0" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolbarIconForeground}" />
+      <Setter Property="Padding" Value="5,3" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="MinWidth" Value="{DynamicResource SubToolbarButtonMinSize}" />
       <Setter Property="MinHeight" Value="{DynamicResource SubToolbarButtonMinSize}" />
       <Setter Property="FontSize" Value="{DynamicResource ToolbarIconSize}" />
       <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.subtoolbar:pointerover, Button.nav:pointerover, Button.compact:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolbarHoverBackground}" />
     </Style>
 
     <!-- The flowsheet drawing toolbar is a WrapPanel (so it can flow to a second line); it has

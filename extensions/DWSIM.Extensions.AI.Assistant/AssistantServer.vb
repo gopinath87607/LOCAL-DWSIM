@@ -120,6 +120,13 @@ Friend Module ReportExportHelper
         End If
     End Sub
 
+    ''' <summary>Points the bridge this process owns at the active flowsheet (or Nothing when none is open).</summary>
+    Friend Sub SetActiveFlowsheet(flowsheet As IFlowsheet)
+        If _ownedServer IsNot Nothing Then
+            _ownedServer.Flowsheet = flowsheet
+        End If
+    End Sub
+
     ''' <summary>Stops the flowsheet HTTP bridge this process started, if any.</summary>
     Friend Sub ReleaseOwnedServer()
         If _ownedServer IsNot Nothing Then

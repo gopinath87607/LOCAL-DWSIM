@@ -166,8 +166,19 @@ public partial class MainWindow : Window
             while (directory != null && !File.Exists(Path.Combine(directory.FullName, "DWSIM.slnx")))
                 directory = directory.Parent;
             if (directory != null)
+            {
+#if DEBUG
+                candidates.Add(Path.Combine(directory.FullName, "tools", "DWSIM.Assistant", "bin",
+                    "Debug", "net11.0", name));
                 candidates.Add(Path.Combine(directory.FullName, "tools", "DWSIM.Assistant", "bin",
                     "Release", "net11.0", name));
+#else
+                candidates.Add(Path.Combine(directory.FullName, "tools", "DWSIM.Assistant", "bin",
+                    "Release", "net11.0", name));
+                candidates.Add(Path.Combine(directory.FullName, "tools", "DWSIM.Assistant", "bin",
+                    "Debug", "net11.0", name));
+#endif
+            }
 
             var path = candidates.FirstOrDefault(File.Exists);
             if (path == null) return;

@@ -19,13 +19,16 @@ public sealed class ToolGateway : IAsyncDisposable
     private readonly AssistantConfig _config;
     private readonly LiveBridgeClient _bridge;
     private readonly LiveBridgeClient _shell = new();
-    private readonly McpClient _mcp = new();
+    private McpClient _mcp = new();
     private readonly SemaphoreSlim _mcpLock = new(1, 1);
     private readonly object _defsLock = new();
     private readonly List<ToolDef> _defs = new();
     private readonly Dictionary<string, LiveTool> _live = new(StringComparer.OrdinalIgnoreCase);
     private bool _mcpTried;
     private volatile string _mcpStatus = "not started";
+    private string _mcpCommand = "";
+    private string _mcpServerDll = "";
+    private string _mcpWorkingDirectory = "";
 
     public ToolGateway(AssistantConfig config, LiveBridgeClient bridge)
     {
@@ -61,6 +64,46 @@ public sealed class ToolGateway : IAsyncDisposable
         });
     }
 
+    public void ApplyConfigChanges()
+    {
+        _bridge.Configure(_config.Bridge.Url);
+
+        var cmd = _config.Mcp.Command ?? "";
+        var dll = _config.Mcp.ServerDll ?? "";
+        var wd = _config.Mcp.WorkingDirectory ?? "";
+
+        if (!_config.Mcp.Enabled)
+        {
+            _mcpStatus = "disabled in settings";
+            _mcpTried = false;
+            lock (_defsLock)
+                _defs.RemoveAll(d => string.Equals(d.Source, "mcp", StringComparison.OrdinalIgnoreCase));
+            var old = _mcp;
+            _mcp = new McpClient();
+            _ = old.DisposeAsync().AsTask();
+            return;
+        }
+
+        var settingsChanged = !string.Equals(cmd, _mcpCommand, StringComparison.Ordinal) ||
+                              !string.Equals(dll, _mcpServerDll, StringComparison.Ordinal) ||
+                              !string.Equals(wd, _mcpWorkingDirectory, StringComparison.Ordinal);
+
+        if (settingsChanged || !_mcp.IsRunning)
+        {
+            if (settingsChanged)
+            {
+                var old = _mcp;
+                _mcp = new McpClient();
+                _ = old.DisposeAsync().AsTask();
+                lock (_defsLock)
+                    _defs.RemoveAll(d => string.Equals(d.Source, "mcp", StringComparison.OrdinalIgnoreCase));
+            }
+            _mcpTried = false;
+            _mcpStatus = "starting";
+            StartMcpInBackground();
+        }
+    }
+
     public async Task EnsureMcpAsync(CancellationToken ct)
     {
         if (!_config.Mcp.Enabled)
@@ -73,8 +116,17 @@ public sealed class ToolGateway : IAsyncDisposable
         await _mcpLock.WaitAsync(ct);
         try
         {
+            if (!_config.Mcp.Enabled)
+            {
+                _mcpStatus = "disabled in settings";
+                return;
+            }
             if (_mcpTried && (_mcp.IsRunning || _mcpStatus.StartsWith("failed"))) return;
             _mcpTried = true;
+
+            _mcpCommand = _config.Mcp.Command ?? "";
+            _mcpServerDll = _config.Mcp.ServerDll ?? "";
+            _mcpWorkingDirectory = _config.Mcp.WorkingDirectory ?? "";
 
             var found = FindMcpServer();
             if (found == null)
@@ -85,11 +137,17 @@ public sealed class ToolGateway : IAsyncDisposable
 
             var (command, arguments, workingDirectory) = found.Value;
             _mcpStatus = "starting";
+            if (_mcp.IsRunning)
+            {
+                await _mcp.DisposeAsync();
+                _mcp = new McpClient();
+            }
             await _mcp.StartAsync(command, arguments, workingDirectory, TimeSpan.FromMinutes(3), ct);
             var tools = await _mcp.ListToolsAsync(TimeSpan.FromMinutes(1), ct);
 
             lock (_defsLock)
             {
+                _defs.RemoveAll(d => string.Equals(d.Source, "mcp", StringComparison.OrdinalIgnoreCase));
                 foreach (var tool in tools)
                 {
                     if (_defs.Any(d => string.Equals(d.Name, tool.Name, StringComparison.OrdinalIgnoreCase)))
@@ -104,6 +162,7 @@ public sealed class ToolGateway : IAsyncDisposable
         {
             _mcpStatus = "failed: " + ex.Message;
             try { await _mcp.DisposeAsync(); } catch { }
+            _mcp = new McpClient();
         }
         finally
         {
@@ -111,9 +170,38 @@ public sealed class ToolGateway : IAsyncDisposable
         }
     }
 
-    public Task<IReadOnlyList<ToolDef>> GetToolDefsAsync(CancellationToken ct)
+    public Task<IReadOnlyList<ToolDef>> GetToolDefsAsync(CancellationToken ct) =>
+        GetToolDefsAsync(includeMcp: true, ct);
+
+    public async Task<IReadOnlyList<ToolDef>> GetToolDefsAsync(bool includeMcp, CancellationToken ct)
     {
-        lock (_defsLock) return Task.FromResult((IReadOnlyList<ToolDef>)_defs.ToList());
+        if (includeMcp && _config.Mcp.Enabled && !_mcp.IsRunning &&
+            !_mcpStatus.StartsWith("failed", StringComparison.Ordinal))
+        {
+            try
+            {
+                using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                waitCts.CancelAfter(TimeSpan.FromSeconds(20));
+                await EnsureMcpAsync(waitCts.Token);
+            }
+            catch
+            {
+                // Fall back to whatever tools are already registered if MCP startup is slow or failed.
+            }
+        }
+
+        lock (_defsLock)
+            return FilterEnabledDefs().ToList();
+    }
+
+    private IEnumerable<ToolDef> FilterEnabledDefs()
+    {
+        foreach (var d in _defs)
+        {
+            if (d.Source == "mcp" && !_config.Mcp.Enabled) continue;
+            if (d.Source == "live" && d.Name.StartsWith("live_", StringComparison.OrdinalIgnoreCase) && !_config.Bridge.Enabled) continue;
+            yield return d;
+        }
     }
 
     public async Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct)
@@ -121,14 +209,14 @@ public sealed class ToolGateway : IAsyncDisposable
         ToolDef definition;
         lock (_defsLock)
         {
-            definition = _defs.FirstOrDefault(d =>
+            definition = FilterEnabledDefs().FirstOrDefault(d =>
                 string.Equals(d.Name, call.Name, StringComparison.OrdinalIgnoreCase));
         }
 
         if (definition == null)
         {
             return new ToolResult(call.Id, call.Name, false,
-                JsonSerializer.Serialize(new { error = "unknown tool: " + call.Name }));
+                JsonSerializer.Serialize(new { error = "unknown or disabled tool: " + call.Name }));
         }
 
         try
@@ -138,6 +226,11 @@ public sealed class ToolGateway : IAsyncDisposable
 
             if (definition.Source == "mcp")
             {
+                if (!_mcp.IsRunning)
+                {
+                    _mcpTried = false;
+                    await EnsureMcpAsync(ct);
+                }
                 (ok, body) = await _mcp.CallToolAsync(call.Name, call.ArgumentsJson, TimeSpan.FromMinutes(10), ct);
             }
             else if (_live.TryGetValue(call.Name, out var live))
@@ -165,7 +258,7 @@ public sealed class ToolGateway : IAsyncDisposable
         var array = new JsonArray();
         lock (_defsLock)
         {
-            foreach (var definition in _defs)
+            foreach (var definition in FilterEnabledDefs())
             {
                 array.Add(new JsonObject
                 {
@@ -184,6 +277,14 @@ public sealed class ToolGateway : IAsyncDisposable
         var dll = _config.Mcp.ServerDll;
         if (string.IsNullOrWhiteSpace(dll))
             dll = Environment.GetEnvironmentVariable("DWSIM_MCP_DLL");
+        if (string.IsNullOrWhiteSpace(dll) || !File.Exists(dll))
+        {
+            foreach (var fileName in new[] { "dwsim-mcp.dll", "DWSIM.MCPServer.dll" })
+            {
+                var adjacent = Path.Combine(AppContext.BaseDirectory, fileName);
+                if (File.Exists(adjacent)) { dll = adjacent; break; }
+            }
+        }
         if (string.IsNullOrWhiteSpace(dll) || !File.Exists(dll))
         {
             var root = FindRepositoryRoot();
@@ -216,7 +317,7 @@ public sealed class ToolGateway : IAsyncDisposable
 
         var workingDirectory = _config.Mcp.WorkingDirectory;
         if (string.IsNullOrWhiteSpace(workingDirectory))
-            workingDirectory = FindRepositoryRoot() ?? Environment.CurrentDirectory;
+            workingDirectory = FindRepositoryRoot() ?? Path.GetDirectoryName(dll) ?? Environment.CurrentDirectory;
 
         return (host, $"\"{dll}\" --stdio", workingDirectory);
     }

@@ -17,9 +17,4 @@
     <PackageReference Include="Anthropic" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- the page must be beside the binary when the launcher starts a published assistant -->
-    <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

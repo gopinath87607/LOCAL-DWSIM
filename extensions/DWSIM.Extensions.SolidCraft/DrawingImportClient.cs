@@ -93,8 +93,13 @@ namespace DWSIM.Extensions.SolidCraft
                 }
                 if (!EnsureAssistant(out var why)) return why;
                 var token = h.GetProperty("AssistantToken", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as string ?? Token();
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("http://localhost:" + Port + "/settings?token=" + Uri.EscapeDataString(token ?? "")) { UseShellExecute = true });
-                return null;
+                var url = "http://localhost:" + Port + "/settings?token=" + Uri.EscapeDataString(token ?? "");
+                if (fs != null)
+                {
+                    fs.DisplayWebPanel("LOCAL-DWSIM Assistant Settings", url);
+                    return null;
+                }
+                return "Open LOCAL-DWSIM Assistant Settings from the Assistant panel.";
             }
             catch (Exception ex) { return "The AI Assistant's settings could not be opened: " + ex.GetBaseException().Message; }
         }

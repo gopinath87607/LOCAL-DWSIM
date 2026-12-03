@@ -22,6 +22,7 @@ public sealed class McpClient : IAsyncDisposable
     private StreamWriter _stdin;
     private StreamReader _stdout;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode>> _pending = new();
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
     private Task _readTask;
     private Task _errorTask;
     private long _nextId;
@@ -42,11 +43,19 @@ public sealed class McpClient : IAsyncDisposable
         TimeSpan timeout,
         CancellationToken ct)
     {
+        _pending.Clear();
+        _nextId = 0;
+        LastError = "";
+        lock (_stderrLock) _stderr.Clear();
+
         var startInfo = new ProcessStartInfo(command, arguments)
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(false),
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = string.IsNullOrWhiteSpace(workingDirectory)
@@ -186,7 +195,15 @@ public sealed class McpClient : IAsyncDisposable
 
         try
         {
-            await _stdin.WriteLineAsync(message.ToJsonString()).WaitAsync(ct);
+            await _writeLock.WaitAsync(ct);
+            try
+            {
+                await _stdin.WriteLineAsync(message.ToJsonString()).WaitAsync(ct);
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
             return await completion.Task.WaitAsync(timeout, ct);
         }
         finally
@@ -204,7 +221,15 @@ public sealed class McpClient : IAsyncDisposable
             ["method"] = method
         };
         if (parameters != null) message["params"] = parameters;
-        await _stdin.WriteLineAsync(message.ToJsonString()).WaitAsync(ct);
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            await _stdin.WriteLineAsync(message.ToJsonString()).WaitAsync(ct);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 
     private async Task ReadLoopAsync()

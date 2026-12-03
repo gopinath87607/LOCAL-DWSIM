@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DWSIM.Assistant;
 
@@ -10,6 +11,8 @@ namespace DWSIM.Assistant;
 public sealed class ProviderProfile
 {
     public string Name { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string OriginalName { get; set; }
     public string Protocol { get; set; } = "openai";
     public string BaseUrl { get; set; } = "";
     public string Model { get; set; } = "";
@@ -46,6 +49,29 @@ public sealed class BridgeSettings
 {
     public bool Enabled { get; set; } = true;
     public string Url { get; set; } = "http://127.0.0.1:5002";
+}
+
+public sealed class HandControlSettings
+{
+    public bool Enabled { get; set; } = true;
+    public string UdpHost { get; set; } = "127.0.0.1";
+    public int UdpPort { get; set; } = 5836;
+    /// <summary>Optional HTTP API URL for external/remote hand-tracking servers.</summary>
+    public string ApiUrl { get; set; } = "http://127.0.0.1:5837";
+    public int CameraIndex { get; set; } = 0;
+    public string ScriptPath { get; set; } = "";
+    public string PythonPath { get; set; } = "";
+}
+
+public sealed class Model3DSettings
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>Local or cloud 3D generator endpoint (Hunyuan3D-2, TRELLIS, Tripo/Meshy proxy, or CAD server).</summary>
+    public string ApiUrl { get; set; } = "http://127.0.0.1:8001/v1/3d/generate";
+    public string ApiKey { get; set; } = "";
+    public string ApiKeyEnv { get; set; } = "";
+    /// <summary>Directory for generated/custom .glb overrides (blank = ~/.config/DWSIM/models3d).</summary>
+    public string ModelsDirectory { get; set; } = "";
 }
 
 public sealed class AssistantConfig
@@ -91,6 +117,8 @@ public sealed class AssistantConfig
     public VoiceSettings Voice { get; set; } = new();
     public McpSettings Mcp { get; set; } = new();
     public BridgeSettings Bridge { get; set; } = new();
+    public HandControlSettings HandControl { get; set; } = new();
+    public Model3DSettings Model3D { get; set; } = new();
     public string SystemPrompt { get; set; } = DefaultSystemPrompt;
     public bool UseTools { get; set; } = true;
     public int MaxToolRounds { get; set; } = 24;
@@ -137,7 +165,8 @@ public sealed class AssistantConfig
 
     public void Save()
     {
-        Directory.CreateDirectory(ConfigDirectory);
+        var dir = Path.GetDirectoryName(ConfigPath);
+        if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
         var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(ConfigPath, json);
     }
@@ -156,6 +185,11 @@ public sealed class AssistantConfig
         if (string.IsNullOrWhiteSpace(Voice.WakeWord)) Voice.WakeWord = "hey dwsim";
         Mcp ??= new McpSettings();
         Bridge ??= new BridgeSettings();
+        HandControl ??= new HandControlSettings();
+        if (string.IsNullOrWhiteSpace(HandControl.UdpHost)) HandControl.UdpHost = "127.0.0.1";
+        if (HandControl.UdpPort <= 0) HandControl.UdpPort = 5836;
+        Model3D ??= new Model3DSettings();
+        if (string.IsNullOrWhiteSpace(Model3D.ApiUrl)) Model3D.ApiUrl = "http://127.0.0.1:8001/v1/3d/generate";
 
         // 16 was the old default and is too few for build-a-flowsheet runs; keep custom values.
         if (MaxToolRounds <= 0 || MaxToolRounds == 16) MaxToolRounds = 24;

@@ -38,6 +38,24 @@ public sealed class LiveBridgeClient
         return await SendAsync(HttpMethod.Post, path, json, ct);
     }
 
+    public async Task<(int statusCode, bool ok, string body)> ProbeAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, _baseUrl + path);
+            if (HasToken)
+                request.Headers.TryAddWithoutValidation("X-DWSIM-Token", _token);
+
+            using var response = await _http.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            return ((int)response.StatusCode, response.IsSuccessStatusCode, body);
+        }
+        catch (Exception ex)
+        {
+            return (0, false, ex.Message);
+        }
+    }
+
     private async Task<(bool ok, string body)> SendAsync(
         HttpMethod method,
         string path,

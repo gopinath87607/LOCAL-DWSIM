@@ -291,6 +291,11 @@ Public Class Server
 
         Try
 
+            If Flowsheet Is Nothing Then
+                resp.StatusCode = 503
+                body = "{""error"":""no open flowsheet"",""message"":""No active flowsheet is open in LOCAL-DWSIM.""}"
+            Else
+
             Dim units = Flowsheet.FlowsheetOptions.SelectedUnitSystem
             Dim nf = Flowsheet.FlowsheetOptions.NumberFormat
 
@@ -806,39 +811,54 @@ Public Class Server
                AndAlso path.Contains("/property/") Then
 
                 Dim parts = path.Split("/")  ' ["","api","object",name,"property",prop]
-                Dim objName = Uri.UnescapeDataString(parts(3))
-                Dim propName = Uri.UnescapeDataString(parts(5))
-                Dim obj = FindObj(Flowsheet, objName)
-                Dim val = obj.GetPropertyValue(propName, units)
-                Dim unit = obj.GetPropertyUnit(propName, units)
-                body = String.Format("{{""object"":""{0}"",""property"":""{1}"",""value"":{2},""unit"":""{3}""}}",
-                EscJ(objName), EscJ(Flowsheet.GetTranslatedString(propName)), SafeNum(val), EscJ(unit))
+                If parts.Length < 6 Then
+                    resp.StatusCode = 400
+                    body = "{""error"":""invalid object property path""}"
+                Else
+                    Dim objName = Uri.UnescapeDataString(parts(3))
+                    Dim propName = Uri.UnescapeDataString(parts(5))
+                    Dim obj = FindObj(Flowsheet, objName)
+                    Dim val = obj.GetPropertyValue(propName, units)
+                    Dim unit = obj.GetPropertyUnit(propName, units)
+                    body = String.Format("{{""object"":""{0}"",""property"":""{1}"",""value"":{2},""unit"":""{3}""}}",
+                    EscJ(objName), EscJ(Flowsheet.GetTranslatedString(propName)), SafeNum(val), EscJ(unit))
+                End If
 
                 ' ── POST /api/object/{name}/property/{prop} ───────────────────────────
             ElseIf req.HttpMethod = "POST" AndAlso path.StartsWith("/api/object/") _
                AndAlso path.Contains("/property/") Then
 
                 Dim parts = path.Split("/")
-                Dim objName = Uri.UnescapeDataString(parts(3))
-                Dim propName = Uri.UnescapeDataString(parts(5))
-                Dim payload = body
-                Dim value = ExtractJsonDouble(payload, "value")
-                Dim unitStr = ExtractJsonString(payload, "unit")
-                Dim obj = FindObj(Flowsheet, objName)
-                If TypeOf obj Is IMaterialStream Then
-                    Select Case propName.ToLower()
-                        Case "temperature"
-                            obj.SetPropertyValue2("Temperature", Nothing, unitStr, value)
-                        Case "pressure"
-                            obj.SetPropertyValue2("Pressure", Nothing, unitStr, value)
-                        Case "mass_flow", "mass flow"
-                            obj.SetPropertyValue2("Mass Flow", Nothing, unitStr, value)
-                    End Select
+                If parts.Length < 6 Then
+                    resp.StatusCode = 400
+                    body = "{""error"":""invalid object property path""}"
                 Else
-                    obj.SetPropertyValue2(propName, "", unitStr, value)
+                    Dim objName = Uri.UnescapeDataString(parts(3))
+                    Dim propName = Uri.UnescapeDataString(parts(5))
+                    Dim payload = body
+                    Dim value = ExtractJsonDouble(payload, "value")
+                    Dim unitStr = ExtractJsonString(payload, "unit")
+                    Dim obj = FindObj(Flowsheet, objName)
+                    RunOnUIThreadAndWait(Sub()
+                                             If TypeOf obj Is IMaterialStream Then
+                                                 Select Case propName.ToLower()
+                                                     Case "temperature"
+                                                         obj.SetPropertyValue2("Temperature", Nothing, unitStr, value)
+                                                     Case "pressure"
+                                                         obj.SetPropertyValue2("Pressure", Nothing, unitStr, value)
+                                                     Case "mass_flow", "mass flow"
+                                                         obj.SetPropertyValue2("Mass Flow", Nothing, unitStr, value)
+                                                     Case Else
+                                                         obj.SetPropertyValue2(propName, "", unitStr, value)
+                                                 End Select
+                                             Else
+                                                 obj.SetPropertyValue2(propName, "", unitStr, value)
+                                             End If
+                                             Flowsheet.UpdateInterface()
+                                         End Sub)
+                    body = String.Format("{{""success"":true,""object"":""{0}"",""property"":""{1}"",""value"":{2},""unit"":""{3}""}}",
+                    EscJ(objName), EscJ(Flowsheet.GetTranslatedString(propName)), value.ToString("G", System.Globalization.CultureInfo.InvariantCulture), EscJ(unitStr))
                 End If
-                body = String.Format("{{""success"":true,""object"":""{0}"",""property"":""{1}"",""value"":{2},""unit"":""{3}""}}",
-                EscJ(objName), EscJ(Flowsheet.GetTranslatedString(propName)), value.ToString("G", System.Globalization.CultureInfo.InvariantCulture), EscJ(unitStr))
 
                 ' ── POST /api/solve ──────────────────────────────────────────────────
             ElseIf req.HttpMethod = "GET" AndAlso path = "/api/flowsheet/check" Then
@@ -2226,6 +2246,8 @@ Public Class Server
 
             End If
 
+            End If
+
         Catch ex As Exception
 
             resp.StatusCode = 500
@@ -2238,6 +2260,26 @@ Public Class Server
         resp.OutputStream.Write(bytes, 0, bytes.Length)
         resp.OutputStream.Close()
 
+    End Sub
+
+    Private Sub RunOnUIThreadAndWait(action As Action)
+        Dim tcs As New System.Threading.Tasks.TaskCompletionSource(Of Object)(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously)
+        Dim uiEx As Exception = Nothing
+        Flowsheet.RunCodeOnUIThread(Sub()
+                                        Try
+                                            action()
+                                        Catch ex As Exception
+                                            uiEx = ex
+                                        Finally
+                                            tcs.TrySetResult(Nothing)
+                                        End Try
+                                    End Sub)
+        If Not tcs.Task.Wait(TimeSpan.FromSeconds(30)) Then
+            Throw New TimeoutException("Timed out waiting for the UI thread.")
+        End If
+        If uiEx IsNot Nothing Then
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(uiEx).Throw()
+        End If
     End Sub
 
     ''' <summary>

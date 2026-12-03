@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using DWSIM.Assistant.Model3D;
 using DWSIM.Assistant.Providers;
 using DWSIM.Assistant.Tools;
 using DWSIM.Assistant.Voice;
@@ -27,12 +28,14 @@ public sealed class AssistantRuntime : IAsyncDisposable
     public AssistantConfig Config { get; private set; }
     public ToolGateway Tools { get; }
     public VoiceProxy Voice { get; }
+    public Model3DProxy Model3D { get; }
 
     public AssistantRuntime()
     {
         Config = AssistantConfig.LoadOrCreate();
         Tools = new ToolGateway(Config, new LiveBridgeClient());
         Voice = new VoiceProxy(Config);
+        Model3D = new Model3DProxy(Config);
 
         var envToken = Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_TOKEN");
         if (!string.IsNullOrWhiteSpace(envToken)) Tools.Bridge.SetToken(envToken);
@@ -57,23 +60,30 @@ public sealed class AssistantRuntime : IAsyncDisposable
         // A blank key in the submitted form means "keep the stored key for this profile".
         foreach (var profile in updated.Profiles)
         {
+            var lookupName = string.IsNullOrWhiteSpace(profile.OriginalName) ? profile.Name : profile.OriginalName;
             var existing = Config.Profiles.FirstOrDefault(p =>
-                string.Equals(p.Name, profile.Name, StringComparison.OrdinalIgnoreCase));
+                string.Equals(p.Name, lookupName, StringComparison.OrdinalIgnoreCase));
             if (existing != null && string.IsNullOrWhiteSpace(profile.ApiKey))
                 profile.ApiKey = existing.ApiKey;
+            profile.OriginalName = null;
         }
+
+        if (updated.Model3D != null && string.IsNullOrWhiteSpace(updated.Model3D.ApiKey))
+            updated.Model3D.ApiKey = Config.Model3D?.ApiKey ?? "";
 
         Config.ActiveProfile = updated.ActiveProfile;
         Config.Profiles = updated.Profiles;
         Config.Voice = updated.Voice;
         Config.Mcp = updated.Mcp;
         Config.Bridge = updated.Bridge;
+        Config.HandControl = updated.HandControl;
+        Config.Model3D = updated.Model3D;
         Config.SystemPrompt = updated.SystemPrompt;
         Config.UseTools = updated.UseTools;
         Config.MaxToolRounds = updated.MaxToolRounds;
         Config.Save();
 
-        Tools.Bridge.Configure(Config.Bridge.Url);
+        Tools.ApplyConfigChanges();
     }
 
     public async IAsyncEnumerable<ProviderEvent> ChatAsync(
@@ -101,11 +111,11 @@ public sealed class AssistantRuntime : IAsyncDisposable
             throw new InvalidOperationException("There is no message to send.");
 
         var useTools = request.UseTools ?? Config.UseTools;
+        var liveOnly = request.LiveOnly == true;
         var tools = useTools
-            ? await Tools.GetToolDefsAsync(ct)
+            ? await Tools.GetToolDefsAsync(includeMcp: !liveOnly, ct)
             : (IReadOnlyList<ToolDef>)Array.Empty<ToolDef>();
 
-        var liveOnly = request.LiveOnly == true;
         if (liveOnly)
         {
             // Live edit mode is a promise to the user that everything happens on the visible
@@ -222,13 +232,36 @@ public sealed class AssistantRuntime : IAsyncDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(1));
-            var (ok, _) = await Tools.Bridge.GetAsync("/api/check", timeout.Token);
-            return ok ? "ready" : "unreachable";
+            var (statusCode, ok, _) = await Tools.Bridge.ProbeAsync("/api/check", timeout.Token);
+            if (ok) return "ready";
+            return statusCode == 503 ? "no flowsheet open" : "unreachable";
         }
         catch
         {
             return "unreachable";
         }
+    }
+
+    public async Task<JsonElement?> GetPendingAskAsync(CancellationToken ct)
+    {
+        if (!Tools.Bridge.HasToken) return null;
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            var (ok, body) = await Tools.Bridge.GetAsync("/api/ui-context", timeout.Token);
+            if (!ok || string.IsNullOrWhiteSpace(body)) return null;
+
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("ask", out var ask) && ask.ValueKind == JsonValueKind.Object)
+                return ask.Clone();
+        }
+        catch
+        {
+            // Best-effort poll; transient bridge errors shouldn't break the UI.
+        }
+        return null;
     }
 
     public async ValueTask DisposeAsync()

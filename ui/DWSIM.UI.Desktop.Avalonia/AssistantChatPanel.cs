@@ -14,6 +14,8 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Avalonia.Interactivity;
@@ -36,27 +38,27 @@ namespace DWSIM.UI.Desktop.Avalonia;
 public sealed class AssistantChatPanel : UserControl
 {
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
-    private static readonly SolidColorBrush PageBrush = Brush("#FAFAFC");
-    private static readonly SolidColorBrush PanelBrush = Brush("#F1F3F8");
-    private static readonly SolidColorBrush BorderBrush = Brush("#DADCE5");
-    private static readonly SolidColorBrush TextBrush = Brush("#1F1F1F");
-    private static readonly SolidColorBrush MutedBrush = Brush("#5F6368");
-    private static readonly SolidColorBrush UserBrush = Brush("#D3E3FD");
+    private static readonly SolidColorBrush PageBrush = Brush("#F6F8FC");
+    private static readonly SolidColorBrush PanelBrush = Brush("#EEF2F8");
+    private static readonly SolidColorBrush BorderBrush = Brush("#E2E8F0");
+    private static readonly SolidColorBrush TextBrush = Brush("#0F172A");
+    private static readonly SolidColorBrush MutedBrush = Brush("#64748B");
+    private static readonly SolidColorBrush UserBrush = Brush("#DBEAFE");
     private static readonly SolidColorBrush AssistantBrush = Brush("#FFFFFF");
-    private static readonly SolidColorBrush AccentBrush = Brush("#1A73E8");
-    private static readonly SolidColorBrush Accent2Brush = Brush("#0B57D0");
-    private static readonly SolidColorBrush HoverBrush = Brush("#E8F0FE");
-    private static readonly SolidColorBrush OkBrush = Brush("#1E8E3E");
-    private static readonly SolidColorBrush WarnBrush = Brush("#B06000");
-    private static readonly SolidColorBrush DangerBrush = Brush("#B3261E");
-    private static readonly SolidColorBrush ToolBrush = Brush("#FEF7E0");
-    private static readonly SolidColorBrush OnAccentBrush = Brush("#E8F0FE");
+    private static readonly SolidColorBrush AccentBrush = Brush("#2563EB");
+    private static readonly SolidColorBrush Accent2Brush = Brush("#1E40AF");
+    private static readonly SolidColorBrush HoverBrush = Brush("#EFF6FF");
+    private static readonly SolidColorBrush OkBrush = Brush("#16A34A");
+    private static readonly SolidColorBrush WarnBrush = Brush("#D97706");
+    private static readonly SolidColorBrush DangerBrush = Brush("#DC2626");
+    private static readonly SolidColorBrush ToolBrush = Brush("#FEF9E7");
+    private static readonly SolidColorBrush OnAccentBrush = Brush("#DBEAFE");
     private static readonly BoxShadows SoftShadow = new(new BoxShadow
     {
         OffsetX = 0,
-        OffsetY = 2,
-        Blur = 12,
-        Color = Color.Parse("#16000000")
+        OffsetY = 4,
+        Blur = 16,
+        Color = Color.Parse("#120F172A")
     });
 
     private readonly Uri _baseUri;
@@ -80,6 +82,9 @@ public sealed class AssistantChatPanel : UserControl
     private readonly List<ChatTurn> _history = new();
     private readonly Dictionary<string, ToolCard> _toolCards = new();
     private readonly DispatcherTimer _statusTimer;
+    private readonly DispatcherTimer? _askTimer;
+    private static string? _lastAskId;
+    private bool _voiceEnabled = true;
     private ToggleButton _liveToggle;
     private bool _liveMode;
     private static bool _liveModePreferred =
@@ -231,7 +236,7 @@ public sealed class AssistantChatPanel : UserControl
         };
         headerButtons.Children.Add(HeaderIconButton(MaterialIconKind.Add, "New chat", NewChat));
         headerButtons.Children.Add(HeaderIconButton(MaterialIconKind.ContentCopy, "Copy the whole conversation", () => _ = CopyAllAsync()));
-        headerButtons.Children.Add(HeaderIconButton(MaterialIconKind.Settings, "Settings", () => _ = OpenSettingsAsync()));
+        headerButtons.Children.Add(HeaderIconButton(MaterialIconKind.TuneVariant, "AI Models & Connections Hub", () => _ = OpenSettingsAsync()));
 
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         header.Children.Add(headerLeft);
@@ -321,45 +326,60 @@ public sealed class AssistantChatPanel : UserControl
                 CornerRadius = new CornerRadius(12)
             };
             ToolTip.SetTip(_liveToggle, "Live edit: the assistant works on the open flowsheet canvas; headless tools are disabled");
-            _liveToggle.Checked += (_, _) => SetLiveMode(true);
-            _liveToggle.Unchecked += (_, _) => SetLiveMode(false);
+            _liveToggle.Checked += (_, _) =>
+            {
+                StyleModeToggle(_liveToggle, true);
+                SetLiveMode(true);
+            };
+            _liveToggle.Unchecked += (_, _) =>
+            {
+                StyleModeToggle(_liveToggle, false);
+                SetLiveMode(false);
+            };
+            StyleModeToggle(_liveToggle, _liveMode);
             modeRow.Children.Add(_liveToggle);
         }
 
-        if (!_startPage)
+        _handsFreeToggle = new ToggleButton
         {
-            _handsFreeToggle = new ToggleButton
+            Content = new StackPanel
             {
-                Content = new StackPanel
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                Children =
                 {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 4,
-                    Children =
+                    new MaterialIcon
                     {
-                        new MaterialIcon
-                        {
-                            Kind = MaterialIconKind.Headphones,
-                            Width = 13,
-                            Height = 13,
-                            VerticalAlignment = VerticalAlignment.Center
-                        },
-                        new TextBlock { Text = "Hands-free", FontSize = 10, VerticalAlignment = VerticalAlignment.Center }
-                    }
-                },
-                IsChecked = _handsFreePreferred,
-                Padding = new Thickness(8, 3),
-                MinHeight = 0,
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = PageBrush,
-                BorderBrush = BorderBrush,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12)
-            };
-            ToolTip.SetTip(_handsFreeToggle, "Hands-free: say the wake word, speak, and the reply is spoken back");
-            _handsFreeToggle.Checked += (_, _) => SetHandsFree(true);
-            _handsFreeToggle.Unchecked += (_, _) => SetHandsFree(false);
-            modeRow.Children.Add(_handsFreeToggle);
-        }
+                        Kind = MaterialIconKind.Headphones,
+                        Width = 13,
+                        Height = 13,
+                        VerticalAlignment = VerticalAlignment.Center
+                    },
+                    new TextBlock { Text = "Hands-free", FontSize = 10, VerticalAlignment = VerticalAlignment.Center }
+                }
+            },
+            IsChecked = _handsFreePreferred,
+            Padding = new Thickness(8, 3),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = PageBrush,
+            BorderBrush = BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12)
+        };
+        ToolTip.SetTip(_handsFreeToggle, "Hands-free: say the wake word, speak, and the reply is spoken back");
+        _handsFreeToggle.Checked += (_, _) =>
+        {
+            StyleModeToggle(_handsFreeToggle, true);
+            SetHandsFree(true);
+        };
+        _handsFreeToggle.Unchecked += (_, _) =>
+        {
+            StyleModeToggle(_handsFreeToggle, false);
+            SetHandsFree(false);
+        };
+        StyleModeToggle(_handsFreeToggle, _handsFreePreferred);
+        modeRow.Children.Add(_handsFreeToggle);
 
         profileRow.Children.Add(profileStack);
         if (modeRow.Children.Count > 0) profileRow.Children.Add(modeRow);
@@ -498,9 +518,33 @@ public sealed class AssistantChatPanel : UserControl
 
         Content = root;
 
+        // Demo recording hook: a flowsheet panel can type and send a prompt by itself when the
+        // environment asks for it. It is inert unless DWSIM_ASSISTANT_DEMO_PROMPT is set.
+        var demoPrompt = Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_DEMO_PROMPT");
+        if (!_startPage && _liveMode && !string.IsNullOrWhiteSpace(demoPrompt))
+        {
+            var delayMs = int.TryParse(
+                Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_DEMO_DELAY_MS"), out var ms)
+                ? ms : 8000;
+            var demoDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(delayMs) };
+            demoDelay.Tick += (_, _) =>
+            {
+                demoDelay.Stop();
+                _ = TypeDemoPromptAsync(demoPrompt);
+            };
+            demoDelay.Start();
+        }
+
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         _statusTimer.Tick += async (_, _) => await RefreshStatusAsync();
         _statusTimer.Start();
+
+        if (!_startPage)
+        {
+            _askTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+            _askTimer.Tick += async (_, _) => await PollAskAsync();
+            _askTimer.Start();
+        }
 
         _handsFreeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _handsFreeTimer.Tick += (_, _) => UpdateHandsFreeStatus();
@@ -516,6 +560,7 @@ public sealed class AssistantChatPanel : UserControl
         {
             _turnCancellation?.Cancel();
             _statusTimer.Stop();
+            _askTimer?.Stop();
             _handsFreeTimer?.Stop();
             _keepHandsFreePreference = true;
             try
@@ -535,6 +580,7 @@ public sealed class AssistantChatPanel : UserControl
         await SendSessionAsync();
         await RefreshStatusAsync();
         await RefreshVoiceAsync();
+        if (!_startPage) await PollAskAsync();
     }
 
     /// <summary>Hands the bridge tokens to the assistant server; retried until the server is up.</summary>
@@ -578,10 +624,22 @@ public sealed class AssistantChatPanel : UserControl
                 ? toolsElement.GetArrayLength()
                 : 0;
             var liveReady = live == "ready";
+            _voiceEnabled = !root.TryGetProperty("voice", out var voiceElement) ||
+                            !voiceElement.TryGetProperty("enabled", out var voiceEnabledElement) ||
+                            voiceEnabledElement.GetBoolean();
 
-            _subtitle.Text = (mcp.StartsWith("ready") ? "Online" : "Starting…") +
+            var stateLabel = mcp.StartsWith("ready") || mcp.StartsWith("disabled")
+                ? "Online"
+                : mcp.StartsWith("failed")
+                    ? "MCP error"
+                    : "Starting…";
+            _subtitle.Text = stateLabel +
                              (toolCount > 0 ? " · " + toolCount + " tools" : "");
-            PaintPill(_mcpStatus, "MCP: " + mcp, mcp.StartsWith("ready") ? OkBrush : mcp.StartsWith("failed") ? DangerBrush : WarnBrush);
+            PaintPill(_mcpStatus, "MCP: " + mcp,
+                mcp.StartsWith("ready") ? OkBrush
+                : mcp.StartsWith("failed") ? DangerBrush
+                : mcp.StartsWith("disabled") ? MutedBrush
+                : WarnBrush);
             PaintPill(_liveStatus, "Flowsheet: " + live, live == "ready" ? OkBrush : WarnBrush);
             if (_startPage)
             {
@@ -623,6 +681,11 @@ public sealed class AssistantChatPanel : UserControl
 
     private async Task RefreshVoiceAsync()
     {
+        if (!_voiceEnabled)
+        {
+            PaintPill(_voiceStatus, "Voice: off", MutedBrush);
+            return;
+        }
         try
         {
             using var health = await GetJsonAsync("api/voice/health");
@@ -633,6 +696,47 @@ public sealed class AssistantChatPanel : UserControl
         {
             PaintPill(_voiceStatus, "Voice: offline", DangerBrush);
         }
+    }
+
+    private async Task PollAskAsync()
+    {
+        if (_streaming) return;
+        try
+        {
+            using var doc = await GetJsonAsync("api/ask");
+            if (!doc.RootElement.TryGetProperty("ask", out var ask) || ask.ValueKind != JsonValueKind.Object)
+                return;
+            var id = ask.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
+            if (string.IsNullOrEmpty(id) || string.Equals(id, _lastAskId, StringComparison.Ordinal))
+                return;
+            _lastAskId = id;
+            var prompt = FormatAskPrompt(ask);
+            if (string.IsNullOrWhiteSpace(prompt)) return;
+            _input.Text = prompt;
+            await SendAsync();
+        }
+        catch
+        {
+            // Best-effort poll; ignore transient errors.
+        }
+    }
+
+    private static string FormatAskPrompt(JsonElement ask)
+    {
+        var msg = ask.TryGetProperty("message", out var msgEl) ? (msgEl.GetString() ?? "").Trim() : "";
+        if (ask.TryGetProperty("object", out var obj) && obj.ValueKind == JsonValueKind.Object)
+        {
+            var tag = obj.TryGetProperty("tag", out var tagEl) ? tagEl.GetString() : null;
+            var type = obj.TryGetProperty("type", out var typeEl) ? typeEl.GetString() : null;
+            if (!string.IsNullOrWhiteSpace(tag))
+            {
+                var label = string.IsNullOrWhiteSpace(type) ? tag : $"{tag} ({type})";
+                return string.IsNullOrWhiteSpace(msg)
+                    ? $"Help me diagnose the error on {label}."
+                    : $"Help me with {label}: {msg}";
+            }
+        }
+        return msg;
     }
 
     // ── live edit mode ───────────────────────────────────────────────────────────────────
@@ -647,6 +751,20 @@ public sealed class AssistantChatPanel : UserControl
     }
 
     // ── chat ──────────────────────────────────────────────────────────────────────────────
+
+    private async Task TypeDemoPromptAsync(string prompt)
+    {
+        if (_streaming) return;
+        _input.Text = "";
+        foreach (var ch in prompt)
+        {
+            _input.Text += ch;
+            _input.CaretIndex = _input.Text.Length;
+            await Task.Delay(28);
+        }
+        await Task.Delay(500);
+        await SendAsync();
+    }
 
     private async Task SendAsync()
     {
@@ -693,7 +811,6 @@ public sealed class AssistantChatPanel : UserControl
                     content = ModelContent(h)
                 }).ToArray(),
                 ["profile"] = _profileBox.SelectedItem as string,
-                ["useTools"] = true,
                 ["liveOnly"] = _liveMode
             };
 
@@ -744,6 +861,8 @@ public sealed class AssistantChatPanel : UserControl
             _stopButton.IsVisible = false;
             _progress.IsVisible = false;
             FinishThinking();
+            if (_currentAssistantBlock != null && !string.IsNullOrEmpty(_currentAssistantBlock.Text))
+                ApplyMarkdown(_currentAssistantBlock, _currentAssistantBlock.Text);
             _currentAssistantBlock = null;
             var answer = _assistantText.Trim();
             var toolContext = _turnToolContext.ToString().Trim();
@@ -804,6 +923,7 @@ public sealed class AssistantChatPanel : UserControl
                 if (_currentAssistantBlock == null)
                     _currentAssistantBlock = AddAssistantMessage("");
                 _currentAssistantBlock.Text += piece;
+                _currentAssistantBlock.Tag = _currentAssistantBlock.Text;
                 _assistantText += piece;
                 ScrollToEnd();
                 break;
@@ -832,6 +952,8 @@ public sealed class AssistantChatPanel : UserControl
             case "tool_start":
             {
                 FinishThinking();
+                if (_currentAssistantBlock != null && !string.IsNullOrEmpty(_currentAssistantBlock.Text))
+                    ApplyMarkdown(_currentAssistantBlock, _currentAssistantBlock.Text);
                 _currentAssistantBlock = null;
                 var id = evt.GetProperty("id").GetString() ?? Guid.NewGuid().ToString("N");
                 var name = evt.GetProperty("name").GetString() ?? "tool";
@@ -1191,13 +1313,16 @@ public sealed class AssistantChatPanel : UserControl
         var block = new SelectableTextBlock
         {
             Text = text,
+            Tag = text,
             TextWrapping = TextWrapping.Wrap,
             Foreground = TextBrush,
             FontSize = 13
         };
+        if (!string.IsNullOrEmpty(text))
+            ApplyMarkdown(block, text);
         var stack = new StackPanel { Spacing = 6 };
         stack.Children.Add(block);
-        if (text.Length > 0) stack.Children.Add(SpeakButton(text));
+        stack.Children.Add(SpeakButton(() => (block.Tag as string) ?? block.Text ?? ""));
         var bubble = new Border
         {
             Background = AssistantBrush,
@@ -1335,7 +1460,7 @@ public sealed class AssistantChatPanel : UserControl
             _turnToolContext.Remove(0, _turnToolContext.Length - 12_000);
     }
 
-    private Button SpeakButton(string text)
+    private Button SpeakButton(Func<string> getText)
     {
         var button = new Button
         {
@@ -1363,7 +1488,7 @@ public sealed class AssistantChatPanel : UserControl
             Foreground = MutedBrush,
             HorizontalAlignment = HorizontalAlignment.Left
         };
-        button.Click += async (_, _) => await SpeakAsync(text, button);
+        button.Click += async (_, _) => await SpeakAsync(getText(), button);
         return button;
     }
 
@@ -1942,62 +2067,222 @@ public sealed class AssistantChatPanel : UserControl
 
     // ── settings ──────────────────────────────────────────────────────────────────────────
 
+    /// <summary>Opens the native Assistant Settings dialog owned by the active window.</summary>
+    public void OpenSettings() => _ = OpenSettingsAsync();
+
     private async Task OpenSettingsAsync()
     {
-        JsonDocument config;
-        try { config = await GetJsonAsync("api/config"); }
+        try
+        {
+            var fallbackOwner = TopLevel.GetTopLevel(this) as Window;
+            await OpenSettingsDialogAsync(_baseUri, fallbackOwner, async savedWakeWord =>
+            {
+                _wakeWord = savedWakeWord;
+                _wakeRegex = BuildWakeRegex(_wakeWord);
+                UpdateHandsFreeStatus();
+                await RefreshStatusAsync();
+                await RefreshVoiceAsync();
+            }, AddErrorMessage);
+        }
         catch (Exception ex)
         {
-            AddErrorMessage("Could not load settings: " + ex.Message);
+            Console.Error.WriteLine("[AIModelsHub] Failed to open: " + ex);
+            AddErrorMessage("Could not open AI Models Hub: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Opens the single native LOCAL-DWSIM Assistant Settings dialog directly against the local
+    /// assistant server (used by the chat panel gear button, Edit -> Assistant Settings, and
+    /// SolidCraft import wizards).
+    /// </summary>
+    public static async Task OpenSettingsDialogAsync(
+        Uri assistantUri,
+        Window? fallbackOwner = null,
+        Func<string, Task>? onSaved = null,
+        Action<string>? onError = null)
+    {
+        var baseUri = new Uri(assistantUri.GetLeftPart(UriPartial.Authority) + "/");
+        JsonDocument configDoc;
+        try { configDoc = await GetJsonStaticAsync(baseUri, "api/config"); }
+        catch (Exception ex)
+        {
+            onError?.Invoke("Could not load settings: " + ex.Message);
             return;
         }
 
-        var root = config.RootElement;
         var profiles = new List<JsonObject>();
-        if (root.TryGetProperty("profiles", out var profileArray))
+        string? active;
+        bool voiceEnabledVal;
+        string sttUrlVal, ttsUrlVal, ttsVoiceVal, ttsSpeedVal, wakeWordVal, recordCommandVal;
+        bool mcpEnabledVal, bridgeEnabledVal, useToolsVal;
+        string mcpCommandVal, mcpDllVal, mcpWorkingDirVal, bridgeUrlVal, maxRoundsVal, systemPromptVal, configPathVal;
+        bool handEnabledVal;
+        string handUdpHostVal, handUdpPortVal, handApiUrlVal, handCamIdxVal, handScriptPathVal, handPythonPathVal;
+        bool model3dEnabledVal, model3dHasKeyVal;
+        string model3dApiUrlVal, model3dApiKeyEnvVal, model3dDirVal;
+
+        using (configDoc)
         {
-            foreach (var profile in profileArray.EnumerateArray())
+            var root = configDoc.RootElement;
+            if (root.TryGetProperty("profiles", out var profileArray))
             {
-                profiles.Add(new JsonObject
+                foreach (var profile in profileArray.EnumerateArray())
                 {
-                    ["name"] = profile.GetProperty("name").GetString(),
-                    ["protocol"] = profile.GetProperty("protocol").GetString(),
-                    ["baseUrl"] = profile.GetProperty("baseUrl").GetString(),
-                    ["model"] = profile.GetProperty("model").GetString(),
-                    ["apiKey"] = "",
-                    ["apiKeyEnv"] = profile.TryGetProperty("apiKeyEnv", out var env) ? env.GetString() : "",
-                    ["maxTokens"] = profile.TryGetProperty("maxTokens", out var max) ? max.GetInt32() : 8192,
-                    ["isLocal"] = profile.TryGetProperty("isLocal", out var local) && local.GetBoolean()
-                });
+                    var profileName = profile.GetProperty("name").GetString() ?? "";
+                    profiles.Add(new JsonObject
+                    {
+                        ["name"] = profileName,
+                        ["originalName"] = profileName,
+                        ["protocol"] = profile.GetProperty("protocol").GetString(),
+                        ["baseUrl"] = profile.GetProperty("baseUrl").GetString(),
+                        ["model"] = profile.GetProperty("model").GetString(),
+                        ["apiKey"] = "",
+                        ["apiKeyEnv"] = profile.TryGetProperty("apiKeyEnv", out var env) ? env.GetString() : "",
+                        ["maxTokens"] = profile.TryGetProperty("maxTokens", out var max) ? max.GetInt32() : 8192,
+                        ["isLocal"] = profile.TryGetProperty("isLocal", out var local) && local.GetBoolean(),
+                        ["hasKey"] = profile.TryGetProperty("hasKey", out var hasKey) && hasKey.GetBoolean()
+                    });
+                }
+            }
+            if (profiles.Count == 0)
+            {
+                onError?.Invoke("No provider profiles are configured.");
+                return;
+            }
+
+            active = root.TryGetProperty("activeProfile", out var activeValue) ? activeValue.GetString() : null;
+
+            var voice = root.GetProperty("voice");
+            voiceEnabledVal = !voice.TryGetProperty("enabled", out var ve) || ve.GetBoolean();
+            sttUrlVal = voice.TryGetProperty("sttUrl", out var stt) ? stt.GetString() ?? "" : "";
+            ttsUrlVal = voice.TryGetProperty("ttsUrl", out var tts) ? tts.GetString() ?? "" : "";
+            ttsVoiceVal = voice.TryGetProperty("ttsVoice", out var tv) ? tv.GetString() ?? "af_sarah" : "af_sarah";
+            ttsSpeedVal = voice.TryGetProperty("ttsSpeed", out var ts) ? ts.GetDouble().ToString("0.##") : "1";
+            wakeWordVal = voice.TryGetProperty("wakeWord", out var ww) ? ww.GetString() ?? "hey dwsim" : "hey dwsim";
+            recordCommandVal = voice.TryGetProperty("recordCommand", out var rc) && !string.IsNullOrWhiteSpace(rc.GetString())
+                ? rc.GetString()!
+                : "arecord";
+
+            var mcp = root.GetProperty("mcp");
+            mcpEnabledVal = !mcp.TryGetProperty("enabled", out var me) || me.GetBoolean();
+            mcpCommandVal = mcp.TryGetProperty("command", out var mc) ? mc.GetString() ?? "" : "";
+            mcpDllVal = mcp.TryGetProperty("serverDll", out var dll) ? dll.GetString() ?? "" : "";
+            mcpWorkingDirVal = mcp.TryGetProperty("workingDirectory", out var mwd) ? mwd.GetString() ?? "" : "";
+
+            var bridge = root.GetProperty("bridge");
+            bridgeEnabledVal = !bridge.TryGetProperty("enabled", out var be) || be.GetBoolean();
+            bridgeUrlVal = bridge.TryGetProperty("url", out var bu) ? bu.GetString() ?? "http://127.0.0.1:5002" : "http://127.0.0.1:5002";
+
+            if (root.TryGetProperty("handControl", out var hc))
+            {
+                handEnabledVal = !hc.TryGetProperty("enabled", out var he) || he.GetBoolean();
+                handUdpHostVal = hc.TryGetProperty("udpHost", out var huh) ? huh.GetString() ?? "127.0.0.1" : "127.0.0.1";
+                handUdpPortVal = hc.TryGetProperty("udpPort", out var hup) ? hup.GetInt32().ToString() : "5836";
+                handApiUrlVal = hc.TryGetProperty("apiUrl", out var hau) ? hau.GetString() ?? "http://127.0.0.1:5837" : "http://127.0.0.1:5837";
+                handCamIdxVal = hc.TryGetProperty("cameraIndex", out var hci) ? hci.GetInt32().ToString() : "0";
+                handScriptPathVal = hc.TryGetProperty("scriptPath", out var hsp) ? hsp.GetString() ?? "" : "";
+                handPythonPathVal = hc.TryGetProperty("pythonPath", out var hpp) ? hpp.GetString() ?? "" : "";
+            }
+            else
+            {
+                handEnabledVal = true;
+                handUdpHostVal = "127.0.0.1";
+                handUdpPortVal = "5836";
+                handApiUrlVal = "http://127.0.0.1:5837";
+                handCamIdxVal = "0";
+                handScriptPathVal = "";
+                handPythonPathVal = "";
+            }
+
+            if (root.TryGetProperty("model3d", out var m3d))
+            {
+                model3dEnabledVal = !m3d.TryGetProperty("enabled", out var m3e) || m3e.GetBoolean();
+                model3dApiUrlVal = m3d.TryGetProperty("apiUrl", out var m3u) ? m3u.GetString() ?? "http://127.0.0.1:8001/v1/3d/generate" : "http://127.0.0.1:8001/v1/3d/generate";
+                model3dApiKeyEnvVal = m3d.TryGetProperty("apiKeyEnv", out var m3env) ? m3env.GetString() ?? "" : "";
+                model3dDirVal = m3d.TryGetProperty("modelsDirectory", out var m3dir) ? m3dir.GetString() ?? "" : "";
+                model3dHasKeyVal = m3d.TryGetProperty("hasKey", out var m3hk) && m3hk.GetBoolean();
+            }
+            else
+            {
+                model3dEnabledVal = true;
+                model3dApiUrlVal = "http://127.0.0.1:8001/v1/3d/generate";
+                model3dApiKeyEnvVal = "";
+                model3dDirVal = "";
+                model3dHasKeyVal = false;
+            }
+
+            useToolsVal = !root.TryGetProperty("useTools", out var ut) || ut.GetBoolean();
+            maxRoundsVal = root.TryGetProperty("maxToolRounds", out var mr) ? mr.GetInt32().ToString() : "24";
+            systemPromptVal = root.TryGetProperty("systemPrompt", out var sp) ? sp.GetString() ?? "" : "";
+            configPathVal = root.TryGetProperty("configPath", out var cp) ? cp.GetString() ?? "" : "";
+        }
+
+        var index = Math.Max(0, profiles.FindIndex(p => Str(p, "name") == active));
+        var indexBox = new ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var addProfileBtn = new Button
+        {
+            Content = "Add",
+            Padding = new Thickness(10, 4),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var deleteProfileBtn = new Button
+        {
+            Content = "Delete",
+            Padding = new Thickness(10, 4),
+            MinHeight = 0,
+            Foreground = DangerBrush,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var profilePickerRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+        profilePickerRow.Children.Add(indexBox);
+        Grid.SetColumn(addProfileBtn, 1);
+        profilePickerRow.Children.Add(addProfileBtn);
+        Grid.SetColumn(deleteProfileBtn, 2);
+        profilePickerRow.Children.Add(deleteProfileBtn);
+
+        var protocol = new ComboBox { ItemsSource = new[] { "openai", "anthropic" } };
+        var name = new TextBox();
+        var baseUrl = new TextBox { Watermark = "http://127.0.0.1:8080/v1" };
+        var model = new TextBox { Watermark = "model-name" };
+        var apiKey = new TextBox { PasswordChar = '●' };
+        var apiKeyEnv = new TextBox { Watermark = "ANTHROPIC_API_KEY" };
+        var maxTokens = new TextBox();
+
+        var updatingProfiles = false;
+
+        void RefreshProfileList(int selectedIndex)
+        {
+            updatingProfiles = true;
+            try
+            {
+                indexBox.ItemsSource = profiles
+                    .Select(p => $"{Str(p, "name")} · {Str(p, "protocol")}")
+                    .ToList();
+                indexBox.SelectedIndex = Math.Clamp(selectedIndex, 0, profiles.Count - 1);
+                deleteProfileBtn.IsEnabled = profiles.Count > 1;
+            }
+            finally
+            {
+                updatingProfiles = false;
             }
         }
-        if (profiles.Count == 0)
-        {
-            AddErrorMessage("No provider profiles are configured.");
-            return;
-        }
-
-        var active = root.TryGetProperty("activeProfile", out var activeValue) ? activeValue.GetString() : null;
-        var index = Math.Max(0, profiles.FindIndex(p => Str(p, "name") == active));
-        var indexBox = new ComboBox { ItemsSource = profiles.Select(p => Str(p, "name")).ToList(), SelectedIndex = index, MinWidth = 220 };
-        var protocol = new ComboBox { ItemsSource = new[] { "openai", "anthropic" }, SelectedItem = Str(profiles[index], "protocol") };
-        var name = new TextBox { Text = Str(profiles[index], "name") };
-        var baseUrl = new TextBox { Text = Str(profiles[index], "baseUrl") };
-        var model = new TextBox { Text = Str(profiles[index], "model") };
-        var apiKey = new TextBox { PasswordChar = '●', Watermark = "leave blank to keep the stored key" };
-        var apiKeyEnv = new TextBox { Text = Str(profiles[index], "apiKeyEnv") };
-        var maxTokens = new TextBox { Text = Int(profiles[index], "maxTokens").ToString() };
 
         void SaveCurrentProfile()
         {
             if (index < 0 || index >= profiles.Count) return;
-            profiles[index]["name"] = name.Text ?? "";
+            profiles[index]["name"] = (name.Text ?? "").Trim();
             profiles[index]["protocol"] = protocol.SelectedItem as string ?? "openai";
-            profiles[index]["baseUrl"] = baseUrl.Text ?? "";
-            profiles[index]["model"] = model.Text ?? "";
-            var key = apiKey.Text ?? "";
-            if (!string.IsNullOrWhiteSpace(key)) profiles[index]["apiKey"] = key;
-            profiles[index]["apiKeyEnv"] = apiKeyEnv.Text ?? "";
+            profiles[index]["baseUrl"] = (baseUrl.Text ?? "").Trim();
+            profiles[index]["model"] = (model.Text ?? "").Trim();
+            var key = (apiKey.Text ?? "").Trim();
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                profiles[index]["apiKey"] = key;
+                profiles[index]["hasKey"] = true;
+            }
+            profiles[index]["apiKeyEnv"] = (apiKeyEnv.Text ?? "").Trim();
             profiles[index]["maxTokens"] = int.TryParse(maxTokens.Text, out var tokens) ? tokens : 8192;
         }
 
@@ -2011,26 +2296,61 @@ public sealed class AssistantChatPanel : UserControl
             baseUrl.Text = Str(profile, "baseUrl");
             model.Text = Str(profile, "model");
             apiKey.Text = "";
+            apiKey.Watermark = Bool(profile, "hasKey") ? "stored — leave blank to keep" : "not set";
             apiKeyEnv.Text = Str(profile, "apiKeyEnv");
             maxTokens.Text = Int(profile, "maxTokens").ToString();
+            RefreshProfileList(index);
         }
+
+        LoadProfile(index);
 
         indexBox.SelectionChanged += (_, _) =>
         {
+            if (updatingProfiles) return;
             var next = indexBox.SelectedIndex;
-            if (next == index) return;
+            if (next < 0 || next == index) return;
             SaveCurrentProfile();
             LoadProfile(next);
         };
 
-        var voice = root.GetProperty("voice");
-        var voiceEnabled = new CheckBox { IsChecked = !voice.TryGetProperty("enabled", out var ve) || ve.GetBoolean() };
-        var sttUrl = new TextBox { Text = voice.TryGetProperty("sttUrl", out var stt) ? stt.GetString() : "" };
-        var ttsUrl = new TextBox { Text = voice.TryGetProperty("ttsUrl", out var tts) ? tts.GetString() : "" };
+        addProfileBtn.Click += (_, _) =>
+        {
+            SaveCurrentProfile();
+            profiles.Add(new JsonObject
+            {
+                ["name"] = "New profile",
+                ["originalName"] = "",
+                ["protocol"] = "openai",
+                ["baseUrl"] = "http://127.0.0.1:8000/v1",
+                ["model"] = "",
+                ["apiKey"] = "",
+                ["apiKeyEnv"] = "",
+                ["maxTokens"] = 8192,
+                ["isLocal"] = true,
+                ["hasKey"] = false
+            });
+            LoadProfile(profiles.Count - 1);
+        };
+
+        deleteProfileBtn.Click += (_, _) =>
+        {
+            if (profiles.Count <= 1) return;
+            profiles.RemoveAt(index);
+            LoadProfile(Math.Max(0, index - 1));
+        };
+
+        var voiceEnabled = new CheckBox
+        {
+            Content = "Enable speech input and output",
+            IsChecked = voiceEnabledVal
+        };
+        var sttUrl = new TextBox { Text = sttUrlVal, Watermark = "http://127.0.0.1:8000/v1/audio/transcriptions" };
+        var ttsUrl = new TextBox { Text = ttsUrlVal, Watermark = "http://127.0.0.1:8000/v1/audio/speech" };
         var ttsVoice = new ComboBox
         {
             MinWidth = 240,
-            Tag = voice.TryGetProperty("ttsVoice", out var tv) ? tv.GetString() : "af_sarah"
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Tag = ttsVoiceVal
         };
         var voiceHint = new TextBlock
         {
@@ -2051,49 +2371,278 @@ public sealed class AssistantChatPanel : UserControl
         Grid.SetColumn(reloadVoices, 1);
         reloadVoices.Margin = new Thickness(6, 0, 0, 0);
         voiceRow.Children.Add(reloadVoices);
-        reloadVoices.Click += async (_, _) => await LoadVoicesAsync(ttsVoice, voiceHint);
+        reloadVoices.Click += async (_, _) => await LoadVoicesStaticAsync(baseUri, ttsVoice, voiceHint);
         ToolTip.SetTip(ttsVoice, "Every voice the configured TTS server supports");
-        var ttsSpeed = new TextBox { Text = voice.TryGetProperty("ttsSpeed", out var ts) ? ts.GetDouble().ToString("0.##") : "1" };
-        var wakeWord = new TextBox
+
+        var testVoiceBtn = new Button
         {
-            Text = voice.TryGetProperty("wakeWord", out var ww) ? ww.GetString() : "hey dwsim",
-            Watermark = "hey dwsim"
+            Content = "Test voice server",
+            Padding = new Thickness(10, 4),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var voiceTestResult = new TextBlock
+        {
+            FontSize = 11,
+            Foreground = MutedBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
+        testVoiceBtn.Click += async (_, _) =>
+        {
+            voiceTestResult.Text = "checking…";
+            voiceTestResult.Foreground = MutedBrush;
+            try
+            {
+                using var health = await GetJsonStaticAsync(baseUri, "api/voice/health");
+                var ok = health.RootElement.TryGetProperty("ok", out var okEl) && okEl.GetBoolean();
+                voiceTestResult.Text = ok ? "voice server reachable" : "voice server not reachable";
+                voiceTestResult.Foreground = ok ? OkBrush : DangerBrush;
+            }
+            catch (Exception ex)
+            {
+                voiceTestResult.Text = ex.Message;
+                voiceTestResult.Foreground = DangerBrush;
+            }
+        };
+        var voiceTestRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { testVoiceBtn, voiceTestResult }
         };
 
-        var mcp = root.GetProperty("mcp");
-        var mcpEnabled = new CheckBox { IsChecked = !mcp.TryGetProperty("enabled", out var me) || me.GetBoolean() };
-        var mcpDll = new TextBox { Text = mcp.TryGetProperty("serverDll", out var dll) ? dll.GetString() : "" };
-        var bridge = root.GetProperty("bridge");
-        var bridgeUrl = new TextBox { Text = bridge.TryGetProperty("url", out var bu) ? bu.GetString() : "http://127.0.0.1:5002" };
-        var useTools = new CheckBox { IsChecked = !root.TryGetProperty("useTools", out var ut) || ut.GetBoolean() };
-        var maxRounds = new TextBox { Text = root.TryGetProperty("maxToolRounds", out var mr) ? mr.GetInt32().ToString() : "16" };
+        var ttsSpeed = new TextBox { Text = ttsSpeedVal };
+        var wakeWord = new TextBox
+        {
+            Text = wakeWordVal,
+            Watermark = "hey dwsim"
+        };
+        var recordCmdBox = new TextBox
+        {
+            Text = recordCommandVal,
+            Watermark = "arecord"
+        };
+
+        // ── LLM Test Button ──
+        var testLlmBtn = new Button
+        {
+            Content = "Test LLM connection",
+            Padding = new Thickness(10, 4),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var llmTestResult = new TextBlock
+        {
+            FontSize = 11,
+            Foreground = MutedBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
+        testLlmBtn.Click += async (_, _) =>
+        {
+            llmTestResult.Text = "checking…";
+            llmTestResult.Foreground = MutedBrush;
+            try
+            {
+                var pName = Uri.EscapeDataString(Str(profiles[index], "name"));
+                using var health = await GetJsonStaticAsync(baseUri, $"api/llm/health?profile={pName}");
+                var ok = health.RootElement.TryGetProperty("ok", out var okEl) && okEl.GetBoolean();
+                var detail = health.RootElement.TryGetProperty("detail", out var detEl) ? detEl.GetString() : "";
+                llmTestResult.Text = string.IsNullOrWhiteSpace(detail) ? (ok ? "LLM reachable" : "LLM offline") : detail;
+                llmTestResult.Foreground = ok ? OkBrush : DangerBrush;
+            }
+            catch (Exception ex)
+            {
+                llmTestResult.Text = ex.Message;
+                llmTestResult.Foreground = DangerBrush;
+            }
+        };
+        var llmTestRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { testLlmBtn, llmTestResult }
+        };
+
+        // ── Hand Control (ML Gestures) controls ──
+        var handEnabled = new CheckBox
+        {
+            Content = "Enable ML hand-gesture control (MediaPipe / API)",
+            IsChecked = handEnabledVal
+        };
+        var handUdpHost = new TextBox { Text = handUdpHostVal, Watermark = "127.0.0.1" };
+        var handUdpPort = new TextBox { Text = handUdpPortVal, Watermark = "5836" };
+        var handApiUrl = new TextBox { Text = handApiUrlVal, Watermark = "http://127.0.0.1:5837" };
+        var handCamIdx = new TextBox { Text = handCamIdxVal, Watermark = "0" };
+        var handPythonBox = new TextBox { Text = handPythonPathVal, Watermark = "blank = auto (~/.dwsim-hand-env/bin/python3)" };
+        var handScriptBox = new TextBox { Text = handScriptPathVal, Watermark = "blank = auto (tools/DWSIM.HandControl/hand_gesture_server.py)" };
+        var handRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,90"), ColumnSpacing = 8 };
+        handRow.Children.Add(Field("UDP host", handUdpHost));
+        var handPortField = Field("UDP port", handUdpPort);
+        Grid.SetColumn(handPortField, 1);
+        handRow.Children.Add(handPortField);
+        var handCamField = Field("Camera #", handCamIdx);
+        Grid.SetColumn(handCamField, 2);
+        handRow.Children.Add(handCamField);
+
+        var testHandBtn = new Button
+        {
+            Content = "Test Hand Bridge & Camera",
+            Padding = new Thickness(10, 4),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var handTestResult = new TextBlock
+        {
+            FontSize = 11,
+            Foreground = MutedBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
+        testHandBtn.Click += async (_, _) =>
+        {
+            handTestResult.Text = "checking…";
+            handTestResult.Foreground = MutedBrush;
+            try
+            {
+                using var health = await GetJsonStaticAsync(baseUri, "api/hand/health");
+                await PostJsonStaticAsync(baseUri, "api/hand/test", new { });
+                var ok = health.RootElement.TryGetProperty("ok", out var okEl) && okEl.GetBoolean();
+                var detail = health.RootElement.TryGetProperty("detail", out var detEl) ? detEl.GetString() : "";
+                handTestResult.Text = string.IsNullOrWhiteSpace(detail) ? (ok ? "Hand bridge ready" : "Not ready") : detail + " (ping sent)";
+                handTestResult.Foreground = ok ? OkBrush : WarnBrush;
+            }
+            catch (Exception ex)
+            {
+                handTestResult.Text = ex.Message;
+                handTestResult.Foreground = DangerBrush;
+            }
+        };
+        var handTestRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { testHandBtn, handTestResult }
+        };
+
+        // ── 3D Model Creator (.glb) controls ──
+        var model3dEnabled = new CheckBox
+        {
+            Content = "Enable 3D model creator API (.glb)",
+            IsChecked = model3dEnabledVal
+        };
+        var model3dApiUrl = new TextBox { Text = model3dApiUrlVal, Watermark = "http://127.0.0.1:8001/v1/3d/generate" };
+        var model3dApiKey = new TextBox
+        {
+            PasswordChar = '●',
+            Watermark = model3dHasKeyVal ? "stored — leave blank to keep" : "optional bearer token"
+        };
+        var model3dApiKeyEnv = new TextBox { Text = model3dApiKeyEnvVal, Watermark = "MODEL3D_API_KEY" };
+        var model3dDir = new TextBox { Text = model3dDirVal, Watermark = "blank = ~/.config/DWSIM/models3d" };
+        var test3dBtn = new Button
+        {
+            Content = "Test 3D API",
+            Padding = new Thickness(10, 4),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var model3dTestResult = new TextBlock
+        {
+            FontSize = 11,
+            Foreground = MutedBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
+        test3dBtn.Click += async (_, _) =>
+        {
+            model3dTestResult.Text = "checking…";
+            model3dTestResult.Foreground = MutedBrush;
+            try
+            {
+                using var health = await GetJsonStaticAsync(baseUri, "api/3d/health");
+                var ok = health.RootElement.TryGetProperty("ok", out var okEl) && okEl.GetBoolean();
+                var detail = health.RootElement.TryGetProperty("detail", out var detEl) ? detEl.GetString() : "";
+                model3dTestResult.Text = ok
+                    ? "3D API reachable"
+                    : (string.IsNullOrWhiteSpace(detail) ? "3D API not reachable" : detail);
+                model3dTestResult.Foreground = ok ? OkBrush : DangerBrush;
+            }
+            catch (Exception ex)
+            {
+                model3dTestResult.Text = ex.Message;
+                model3dTestResult.Foreground = DangerBrush;
+            }
+        };
+        var model3dTestRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { test3dBtn, model3dTestResult }
+        };
+
+        // ── Tools & Prompt controls ──
+        var mcpEnabled = new CheckBox
+        {
+            Content = "Enable the MCP tool server",
+            IsChecked = mcpEnabledVal
+        };
+        var mcpDll = new TextBox { Text = mcpDllVal, Watermark = "blank = auto-discover DWSIM.MCPServer" };
+        var bridgeUrl = new TextBox { Text = bridgeUrlVal };
+        var useTools = new CheckBox
+        {
+            Content = "Let the model call tools",
+            IsChecked = useToolsVal
+        };
+        var maxRounds = new TextBox { Text = maxRoundsVal };
         var systemPrompt = new TextBox
         {
-            Text = root.TryGetProperty("systemPrompt", out var sp) ? sp.GetString() : "",
+            Text = systemPromptVal,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            MinHeight = 90,
-            MaxHeight = 160
+            MinHeight = 130,
+            MaxHeight = 240
         };
         var error = new TextBlock { Foreground = DangerBrush, FontSize = 11, TextWrapping = TextWrapping.Wrap };
 
         var save = new Button
         {
-            Content = "Save settings",
+            Content = "Save All Settings",
             Background = AccentBrush,
             Foreground = Brushes.White,
             BorderBrush = AccentBrush,
-            Padding = new Thickness(14, 8)
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(18, 8),
+            FontWeight = FontWeight.SemiBold,
+            Cursor = new Cursor(StandardCursorType.Hand)
         };
         var window = new Window
         {
-            Title = "LOCAL-DWSIM Assistant Settings",
-            Width = 600,
-            Height = 720,
+            Title = "LOCAL-DWSIM — AI Models & Connections Hub",
+            Width = 880,
+            Height = 680,
+            MinWidth = 760,
+            MinHeight = 560,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = PageBrush,
             Icon = IconHelper.GetWindowIcon()
         };
+        var cancelBtn = new Button
+        {
+            Content = "Close",
+            Background = Brushes.White,
+            Foreground = TextBrush,
+            BorderBrush = BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 8),
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        cancelBtn.Click += (_, _) => window.Close();
 
         save.Click += async (_, _) =>
         {
@@ -2101,12 +2650,15 @@ public sealed class AssistantChatPanel : UserControl
             {
                 SaveCurrentProfile();
                 var selectedVoice = (ttsVoice.SelectedItem as string) ?? (ttsVoice.Tag as string) ?? "af_sarah";
+                var savedWakeWord = string.IsNullOrWhiteSpace(wakeWord.Text) ? "hey dwsim" : wakeWord.Text.Trim();
+                var savedRecordCmd = string.IsNullOrWhiteSpace(recordCmdBox.Text) ? "arecord" : recordCmdBox.Text.Trim();
                 var payload = new
                 {
                     activeProfile = Str(profiles[index], "name"),
                     profiles = profiles.Select(p => new
                     {
                         name = Str(p, "name"),
+                        originalName = Str(p, "originalName"),
                         protocol = Str(p, "protocol"),
                         baseUrl = Str(p, "baseUrl"),
                         model = Str(p, "model"),
@@ -2122,29 +2674,43 @@ public sealed class AssistantChatPanel : UserControl
                         ttsUrl = ttsUrl.Text,
                         ttsVoice = selectedVoice,
                         ttsSpeed = double.TryParse(ttsSpeed.Text, out var speed) ? speed : 1.0,
-                        wakeWord = string.IsNullOrWhiteSpace(wakeWord.Text) ? "hey dwsim" : wakeWord.Text.Trim(),
-                        recordCommand = "arecord"
+                        wakeWord = savedWakeWord,
+                        recordCommand = savedRecordCmd
+                    },
+                    handControl = new
+                    {
+                        enabled = handEnabled.IsChecked == true,
+                        udpHost = string.IsNullOrWhiteSpace(handUdpHost.Text) ? "127.0.0.1" : handUdpHost.Text.Trim(),
+                        udpPort = int.TryParse(handUdpPort.Text, out var hPort) ? hPort : 5836,
+                        apiUrl = (handApiUrl.Text ?? "").Trim(),
+                        cameraIndex = int.TryParse(handCamIdx.Text, out var camIdx) ? camIdx : 0,
+                        scriptPath = (handScriptBox.Text ?? "").Trim(),
+                        pythonPath = (handPythonBox.Text ?? "").Trim()
+                    },
+                    model3d = new
+                    {
+                        enabled = model3dEnabled.IsChecked == true,
+                        apiUrl = (model3dApiUrl.Text ?? "").Trim(),
+                        apiKey = (model3dApiKey.Text ?? "").Trim(),
+                        apiKeyEnv = (model3dApiKeyEnv.Text ?? "").Trim(),
+                        modelsDirectory = (model3dDir.Text ?? "").Trim()
                     },
                     mcp = new
                     {
                         enabled = mcpEnabled.IsChecked == true,
-                        command = "",
+                        command = mcpCommandVal,
                         serverDll = mcpDll.Text,
-                        workingDirectory = ""
+                        workingDirectory = mcpWorkingDirVal
                     },
-                    bridge = new { enabled = true, url = bridgeUrl.Text },
+                    bridge = new { enabled = bridgeEnabledVal, url = bridgeUrl.Text },
                     systemPrompt = systemPrompt.Text,
                     useTools = useTools.IsChecked == true,
-                    maxToolRounds = int.TryParse(maxRounds.Text, out var rounds) ? rounds : 16
+                    maxToolRounds = int.TryParse(maxRounds.Text, out var rounds) ? rounds : 24
                 };
 
-                await PostJsonAsync("api/config", payload);
-                _wakeWord = string.IsNullOrWhiteSpace(wakeWord.Text) ? "hey dwsim" : wakeWord.Text.Trim();
-                _wakeRegex = BuildWakeRegex(_wakeWord);
-                UpdateHandsFreeStatus();
+                await PostJsonStaticAsync(baseUri, "api/config", payload);
                 window.Close();
-                await RefreshStatusAsync();
-                await RefreshVoiceAsync();
+                if (onSaved != null) await onSaved(savedWakeWord);
             }
             catch (Exception ex)
             {
@@ -2152,39 +2718,608 @@ public sealed class AssistantChatPanel : UserControl
             }
         };
 
-        var body = new StackPanel { Spacing = 8, Margin = new Thickness(14) };
-        body.Children.Add(Section("Model profile"));
-        body.Children.Add(Field("Profile", indexBox));
-        body.Children.Add(Field("Protocol", protocol));
-        body.Children.Add(Field("Name", name));
-        body.Children.Add(Field("Base URL", baseUrl));
-        body.Children.Add(Field("Model", model));
-        body.Children.Add(Field("API key", apiKey));
-        body.Children.Add(Field("Key environment variable", apiKeyEnv));
-        body.Children.Add(Field("Max tokens", maxTokens));
-        body.Children.Add(Section("Voice"));
-        body.Children.Add(voiceEnabled);
-        body.Children.Add(Field("Speech-to-text URL", sttUrl));
-        body.Children.Add(Field("Text-to-speech URL", ttsUrl));
-        body.Children.Add(Field("Voice (all supported)", voiceRow));
-        body.Children.Add(voiceHint);
-        body.Children.Add(Field("Speed", ttsSpeed));
-        body.Children.Add(Field("Wake word (hands-free)", wakeWord));
-        body.Children.Add(Section("Tools"));
-        body.Children.Add(useTools);
-        body.Children.Add(mcpEnabled);
-        body.Children.Add(Field("MCP server dll (blank = auto)", mcpDll));
-        body.Children.Add(Field("Max tool rounds", maxRounds));
-        body.Children.Add(Field("Live bridge URL", bridgeUrl));
-        body.Children.Add(Field("System prompt", systemPrompt));
-        body.Children.Add(error);
-        body.Children.Add(save);
+        // ── Build Silky Sidebar-Organized 6-Section Hub ──
+        static ScrollViewer WrapPage(StackPanel content) => new()
+        {
+            Content = content,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
 
-        window.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        _ = LoadVoicesAsync(ttsVoice, voiceHint);
-        var owner = TopLevel.GetTopLevel(this) as Window;
+        static Border ElevatedCard(string? title, params Control[] children)
+        {
+            var stack = new StackPanel { Spacing = 10 };
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = title,
+                    FontSize = 12,
+                    FontWeight = FontWeight.SemiBold,
+                    Foreground = TextBrush,
+                    Margin = new Thickness(0, 0, 0, 2)
+                });
+            }
+            foreach (var c in children) stack.Children.Add(c);
+            return new Border
+            {
+                Background = Brushes.White,
+                BorderBrush = BorderBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(16, 14),
+                BoxShadow = SoftShadow,
+                Child = stack
+            };
+        }
+
+        static Control PageHeader(MaterialIconKind icon, string title, string subtitle)
+        {
+            var iconChip = new Border
+            {
+                Width = 36,
+                Height = 36,
+                CornerRadius = new CornerRadius(10),
+                Background = HoverBrush,
+                BorderBrush = Brush("#BFDBFE"),
+                BorderThickness = new Thickness(1),
+                Child = new MaterialIcon { Kind = icon, Width = 20, Height = 20, Foreground = AccentBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            var text = new StackPanel
+            {
+                Spacing = 2,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children =
+                {
+                    new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = TextBrush },
+                    new TextBlock { Text = subtitle, FontSize = 11.5, Foreground = MutedBrush, TextWrapping = TextWrapping.Wrap }
+                }
+            };
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 4) };
+            g.Children.Add(iconChip);
+            Grid.SetColumn(text, 1);
+            g.Children.Add(text);
+            return g;
+        }
+
+        static Border CmdHintBox(string title, string command) => new()
+        {
+            Background = Brush("#0F172A"),
+            BorderBrush = Brush("#1E293B"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 10),
+            Child = new StackPanel
+            {
+                Spacing = 4,
+                Children =
+                {
+                    new TextBlock { Text = title, FontSize = 10.5, FontWeight = FontWeight.SemiBold, Foreground = Brush("#94A3B8") },
+                    new SelectableTextBlock
+                    {
+                        Text = command,
+                        FontFamily = new FontFamily("monospace"),
+                        FontSize = 11,
+                        Foreground = Brush("#E2E8F0"),
+                        TextWrapping = TextWrapping.Wrap
+                    }
+                }
+            }
+        };
+
+        var activeSection = 0;
+        var navButtons = new List<(Button Btn, MaterialIcon Icon, TextBlock Label)>();
+        var sidebarDots = new Dictionary<string, Ellipse>();
+        var overviewCountPillText = new TextBlock { Text = "…", FontSize = 10.5, FontWeight = FontWeight.SemiBold, Foreground = Accent2Brush };
+        var pageHost = new ContentControl();
+        var pages = new List<Control>();
+
+        void SelectSection(int sectionIndex)
+        {
+            if (sectionIndex < 0 || sectionIndex >= pages.Count) return;
+            activeSection = sectionIndex;
+            pageHost.Content = pages[sectionIndex];
+            for (var i = 0; i < navButtons.Count; i++)
+            {
+                var (btn, ic, lbl) = navButtons[i];
+                var selected = i == sectionIndex;
+                btn.Background = selected ? Brushes.White : Brushes.Transparent;
+                btn.BorderBrush = selected ? Brush("#CBD5E1") : Brushes.Transparent;
+                btn.BorderThickness = new Thickness(1);
+                ic.Foreground = selected ? AccentBrush : MutedBrush;
+                lbl.Foreground = selected ? TextBrush : Brush("#475569");
+                lbl.FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal;
+            }
+        }
+
+        // Section 0: Overview (Live 5-Modality Connection Dashboard)
+        var cardStatuses = new Dictionary<string, (Ellipse Dot, Border Pill, TextBlock Badge, TextBlock Detail)>();
+        Border MakeOverviewCard(string key, MaterialIconKind icon, string title, string subtitle, int targetSection)
+        {
+            var dot = new Ellipse { Width = 8, Height = 8, Fill = MutedBrush, VerticalAlignment = VerticalAlignment.Center };
+            var badge = new TextBlock { Text = "Checking…", FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = MutedBrush, VerticalAlignment = VerticalAlignment.Center };
+            var statusPill = new Border
+            {
+                Background = PanelBrush,
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(9, 4),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { dot, badge } }
+            };
+            var detail = new TextBlock { Text = subtitle, FontSize = 11, Foreground = MutedBrush, TextWrapping = TextWrapping.Wrap };
+            cardStatuses[key] = (dot, statusPill, badge, detail);
+
+            var cfgBtn = new Button
+            {
+                Content = "Configure",
+                Background = Brush("#F8FAFC"),
+                Foreground = TextBrush,
+                BorderBrush = BorderBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(11, 5),
+                MinHeight = 0,
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            cfgBtn.Click += (_, _) => SelectSection(targetSection);
+
+            var iconBox = new Border
+            {
+                Width = 36,
+                Height = 36,
+                CornerRadius = new CornerRadius(10),
+                Background = HoverBrush,
+                Child = new MaterialIcon { Kind = icon, Width = 19, Height = 19, Foreground = AccentBrush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), ColumnSpacing = 12 };
+            grid.Children.Add(iconBox);
+
+            var textCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            textCol.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = TextBrush });
+            textCol.Children.Add(detail);
+            Grid.SetColumn(textCol, 1);
+            grid.Children.Add(textCol);
+
+            Grid.SetColumn(statusPill, 2);
+            grid.Children.Add(statusPill);
+
+            Grid.SetColumn(cfgBtn, 3);
+            grid.Children.Add(cfgBtn);
+
+            return new Border
+            {
+                Background = Brushes.White,
+                BorderBrush = BorderBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(14, 11),
+                BoxShadow = SoftShadow,
+                Child = grid
+            };
+        }
+
+        var testAllBtn = new Button
+        {
+            Content = "Test All 5 Connections",
+            Background = Brushes.White,
+            Foreground = Accent2Brush,
+            BorderBrush = Brushes.White,
+            CornerRadius = new CornerRadius(18),
+            Padding = new Thickness(14, 7),
+            FontWeight = FontWeight.SemiBold,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        var overviewSummary = new TextBlock
+        {
+            Text = "Probing all 5 local & API model endpoints…",
+            FontSize = 12,
+            Foreground = Brush("#DBEAFE"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        async Task RefreshAllHealthAsync()
+        {
+            overviewSummary.Text = "Probing TTT/LLM, Parakeet STT, Kokoro TTS, Hand Control & 3D Creator…";
+            overviewSummary.Foreground = Brush("#DBEAFE");
+            foreach (var kv in cardStatuses.Values)
+            {
+                kv.Dot.Fill = MutedBrush;
+                kv.Pill.Background = PanelBrush;
+                kv.Badge.Text = "Checking…";
+                kv.Badge.Foreground = MutedBrush;
+            }
+            try
+            {
+                using var doc = await GetJsonStaticAsync(baseUri, "api/models/health");
+                var root = doc.RootElement;
+                var onlineCount = 0;
+                bool sttIsOk = false, ttsIsOk = false;
+                foreach (var key in new[] { "ttt", "stt", "tts", "hand", "model3d" })
+                {
+                    if (!root.TryGetProperty(key, out var item)) continue;
+                    var ok = item.TryGetProperty("ok", out var okEl) && okEl.GetBoolean();
+                    if (ok) onlineCount++;
+                    if (key == "stt") sttIsOk = ok;
+                    if (key == "tts") ttsIsOk = ok;
+                    var det = item.TryGetProperty("detail", out var detEl) ? detEl.GetString() : "";
+                    var url = item.TryGetProperty("url", out var urlEl) ? urlEl.GetString() : "";
+                    var (dot, pill, badge, detailBlock) = cardStatuses[key];
+                    dot.Fill = ok ? OkBrush : DangerBrush;
+                    pill.Background = ok ? Brush("#DCFCE7") : Brush("#FEE2E2");
+                    badge.Text = ok ? "Connected" : "Offline";
+                    badge.Foreground = ok ? Brush("#166534") : Brush("#991B1B");
+                    detailBlock.Text = string.IsNullOrWhiteSpace(url) ? (det ?? "") : $"{url}  ·  {det}";
+                    if (sidebarDots.TryGetValue(key, out var sDot))
+                        sDot.Fill = ok ? OkBrush : DangerBrush;
+                }
+                if (sidebarDots.TryGetValue("voice", out var vDot))
+                    vDot.Fill = (sttIsOk && ttsIsOk) ? OkBrush : ((sttIsOk || ttsIsOk) ? WarnBrush : DangerBrush);
+                overviewCountPillText.Text = $"{onlineCount}/5";
+                overviewSummary.Text = $"{onlineCount} of 5 model connections online and ready";
+                overviewSummary.Foreground = onlineCount == 5 ? Brush("#BBF7D0") : (onlineCount > 0 ? Brush("#FDE68A") : Brush("#FECACA"));
+            }
+            catch (Exception ex)
+            {
+                overviewSummary.Text = "Health probe failed: " + ex.Message;
+                overviewSummary.Foreground = Brush("#FECACA");
+            }
+        }
+
+        testAllBtn.Click += async (_, _) => await RefreshAllHealthAsync();
+
+        var heroGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        heroGrid.Children.Add(new StackPanel
+        {
+            Spacing = 3,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new TextBlock { Text = "All 5 AI & ML Model Connections", FontSize = 15.5, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
+                overviewSummary
+            }
+        });
+        Grid.SetColumn(testAllBtn, 1);
+        testAllBtn.VerticalAlignment = VerticalAlignment.Center;
+        heroGrid.Children.Add(testAllBtn);
+
+        var overviewHero = new Border
+        {
+            Background = AccentGradient(),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(18, 15),
+            BoxShadow = SoftShadow,
+            Child = heroGrid
+        };
+
+        var overviewPage = new StackPanel { Spacing = 10, Margin = new Thickness(20, 18) };
+        overviewPage.Children.Add(overviewHero);
+        overviewPage.Children.Add(MakeOverviewCard("ttt", MaterialIconKind.ChatProcessingOutline, "1. TTT / LLM  ·  Chat & Simulation Agent", Str(profiles[index], "baseUrl"), 1));
+        overviewPage.Children.Add(MakeOverviewCard("stt", MaterialIconKind.MicrophoneOutline, "2. STT  ·  Parakeet / Whisper Speech-to-Text", sttUrlVal, 2));
+        overviewPage.Children.Add(MakeOverviewCard("tts", MaterialIconKind.VolumeHigh, "3. TTS  ·  Kokoro / OpenAI Text-to-Speech", ttsUrlVal, 2));
+        overviewPage.Children.Add(MakeOverviewCard("hand", MaterialIconKind.HandWaveOutline, "4. ML Hand Control  ·  MediaPipe Webcam / UDP", $"udp://{handUdpHostVal}:{handUdpPortVal}", 3));
+        overviewPage.Children.Add(MakeOverviewCard("model3d", MaterialIconKind.CubeOutline, "5. 3D Model Creator  ·  CAD / Hunyuan3D / TRELLIS", model3dApiUrlVal, 4));
+
+        // Section 1: TTT / LLM
+        var llmPage = new StackPanel { Spacing = 12, Margin = new Thickness(20, 18) };
+        llmPage.Children.Add(PageHeader(MaterialIconKind.ChatProcessingOutline, "TTT / LLM Provider Profiles", "Configure local (ik_llama.cpp, llama-swap, vLLM) or cloud OpenAI/Anthropic endpoints."));
+        llmPage.Children.Add(ElevatedCard("Profile & Endpoint",
+            Field("Active profile", profilePickerRow),
+            Field("Protocol (openai / anthropic)", protocol),
+            Field("Profile name", name),
+            Field("Base URL", baseUrl),
+            Field("Model ID", model)));
+        llmPage.Children.Add(ElevatedCard("Authentication & Connection Test",
+            Field("API key", apiKey),
+            Field("Key environment variable", apiKeyEnv),
+            Field("Max tokens", maxTokens),
+            llmTestRow));
+
+        // Section 2: Voice (STT & TTS)
+        var voicePage = new StackPanel { Spacing = 12, Margin = new Thickness(20, 18) };
+        voicePage.Children.Add(PageHeader(MaterialIconKind.MicrophoneOutline, "Speech-to-Text (STT) & Text-to-Speech (TTS)", "Connect local NVIDIA Parakeet TDT 0.6B v3 and Kokoro-82M or any OpenAI-compatible audio API."));
+        voicePage.Children.Add(ElevatedCard("Audio API Endpoints",
+            voiceEnabled,
+            Field("STT endpoint URL (/v1/audio/transcriptions)", sttUrl),
+            Field("TTS endpoint URL (/v1/audio/speech)", ttsUrl),
+            voiceTestRow));
+        voicePage.Children.Add(ElevatedCard("Voice Synthesis & Hands-Free Capture",
+            Field("TTS Voice", voiceRow),
+            voiceHint,
+            Field("TTS Speed", ttsSpeed),
+            Field("Hands-free wake word", wakeWord),
+            Field("Linux microphone capture command", recordCmdBox)));
+        voicePage.Children.Add(CmdHintBox("Local Parakeet STT + Kokoro TTS server command",
+            "CUDA_VISIBLE_DEVICES=2 ~/voice_env/bin/python3 ~/voice_server_gpu3.py"));
+
+        // Section 3: ML Hand Control
+        var handPage = new StackPanel { Spacing = 12, Margin = new Thickness(20, 18) };
+        handPage.Children.Add(PageHeader(MaterialIconKind.HandWaveOutline, "ML Hand-Gesture Control", "Control the 3D Flow Explorer hands-free via MediaPipe webcam tracking or external gesture HTTP/UDP API."));
+        handPage.Children.Add(ElevatedCard("Bridge & Camera Target",
+            handEnabled,
+            handRow,
+            handTestRow));
+        handPage.Children.Add(ElevatedCard("MediaPipe Runtime & External Gesture API",
+            Field("External hand HTTP API URL (optional)", handApiUrl),
+            Field("Python executable (blank = auto ~/.dwsim-hand-env)", handPythonBox),
+            Field("Hand script path (blank = auto hand_gesture_server.py)", handScriptBox)));
+        handPage.Children.Add(CmdHintBox("Manual MediaPipe sidecar / HTTP gesture forwarder",
+            "~/.dwsim-hand-env/bin/python3 tools/DWSIM.HandControl/hand_gesture_server.py --camera 0 --port 5836 --preview\n" +
+            "Remote HTTP API forwarder: POST http://localhost:5834/api/hand/gesture"));
+
+        // Section 4: 3D Model Creator
+        var model3dPage = new StackPanel { Spacing = 12, Margin = new Thickness(20, 18) };
+        model3dPage.Children.Add(PageHeader(MaterialIconKind.CubeOutline, "3D Equipment Model Creator (.glb)", "Generate or swap custom industrial .glb assets for the 3D Flow Explorer via local CAD or generative 3D servers."));
+        model3dPage.Children.Add(ElevatedCard("3D Generator API & Credentials",
+            model3dEnabled,
+            Field("3D Generator API URL (POST .glb / glb_base64)", model3dApiUrl),
+            Field("API key (optional bearer token)", model3dApiKey),
+            Field("Key environment variable", model3dApiKeyEnv)));
+        model3dPage.Children.Add(ElevatedCard("Custom Asset Storage & Health",
+            Field("Custom .glb models directory", model3dDir),
+            model3dTestRow));
+        model3dPage.Children.Add(CmdHintBox("Local 3D Model Creator server (CAD / Hunyuan3D-2 / TRELLIS)",
+            "python3 tools/DWSIM.Model3DServer/model3d_server.py --backend cad --port 8001\n" +
+            "python3 tools/DWSIM.Model3DServer/model3d_server.py --backend hunyuan3d --port 8001"));
+
+        // Section 5: Tools, MCP & Prompt
+        var toolsPage = new StackPanel { Spacing = 12, Margin = new Thickness(20, 18) };
+        toolsPage.Children.Add(PageHeader(MaterialIconKind.WrenchOutline, "Tools, MCP & System Prompt", "Manage flowsheet MCP tool execution, live bridge port, and the simulation engineer system prompt."));
+        toolsPage.Children.Add(ElevatedCard("Tool Execution & Live Flowsheet Bridge",
+            useTools,
+            mcpEnabled,
+            Field("MCP server dll (blank = auto-discover)", mcpDll),
+            Field("Max tool rounds", maxRounds),
+            Field("Live bridge URL", bridgeUrl)));
+        toolsPage.Children.Add(ElevatedCard("Assistant System Prompt", systemPrompt));
+
+        pages.Add(WrapPage(overviewPage));
+        pages.Add(WrapPage(llmPage));
+        pages.Add(WrapPage(voicePage));
+        pages.Add(WrapPage(handPage));
+        pages.Add(WrapPage(model3dPage));
+        pages.Add(WrapPage(toolsPage));
+
+        // ── Build Silky Left Navigation Sidebar ──
+        var sidebarStack = new StackPanel { Spacing = 4, Margin = new Thickness(12, 16) };
+        sidebarStack.Children.Add(new StackPanel
+        {
+            Spacing = 2,
+            Margin = new Thickness(6, 0, 6, 12),
+            Children =
+            {
+                new TextBlock { Text = "AI Models Hub", FontSize = 15, FontWeight = FontWeight.Bold, Foreground = TextBrush },
+                new TextBlock { Text = "Connections & Settings", FontSize = 11, Foreground = MutedBrush }
+            }
+        });
+
+        Button AddNavItem(int idx, MaterialIconKind icon, string label, string? dotKey = null, Control? trailing = null)
+        {
+            var ic = new MaterialIcon { Kind = icon, Width = 17, Height = 17, Foreground = MutedBrush, VerticalAlignment = VerticalAlignment.Center };
+            var lbl = new TextBlock { Text = label, FontSize = 12.5, Foreground = Brush("#475569"), VerticalAlignment = VerticalAlignment.Center };
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 9 };
+            g.Children.Add(ic);
+            Grid.SetColumn(lbl, 1);
+            g.Children.Add(lbl);
+            if (dotKey != null)
+            {
+                var dot = new Ellipse { Width = 7, Height = 7, Fill = MutedBrush, VerticalAlignment = VerticalAlignment.Center };
+                sidebarDots[dotKey] = dot;
+                Grid.SetColumn(dot, 2);
+                g.Children.Add(dot);
+            }
+            else if (trailing != null)
+            {
+                Grid.SetColumn(trailing, 2);
+                g.Children.Add(trailing);
+            }
+
+            var btn = new Button
+            {
+                Content = g,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = Brushes.Transparent,
+                BorderBrush = Brushes.Transparent,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(10, 8),
+                MinHeight = 0,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            btn.Click += (_, _) => SelectSection(idx);
+            navButtons.Add((btn, ic, lbl));
+            sidebarStack.Children.Add(btn);
+            return btn;
+        }
+
+        static TextBlock SidebarGroup(string text) => new()
+        {
+            Text = text,
+            FontSize = 10,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = Brush("#94A3B8"),
+            LetterSpacing = 0.8,
+            Margin = new Thickness(10, 12, 6, 3)
+        };
+
+        var overviewCountPill = new Border
+        {
+            Background = HoverBrush,
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(7, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = overviewCountPillText
+        };
+        AddNavItem(0, MaterialIconKind.ViewDashboardOutline, "Overview", trailing: overviewCountPill);
+        sidebarStack.Children.Add(SidebarGroup("MODEL CONNECTIONS"));
+        AddNavItem(1, MaterialIconKind.ChatProcessingOutline, "TTT / LLM", dotKey: "ttt");
+        AddNavItem(2, MaterialIconKind.MicrophoneOutline, "Speech (STT & TTS)", dotKey: "voice");
+        AddNavItem(3, MaterialIconKind.HandWaveOutline, "ML Hand Control", dotKey: "hand");
+        AddNavItem(4, MaterialIconKind.CubeOutline, "3D Model Creator", dotKey: "model3d");
+        sidebarStack.Children.Add(SidebarGroup("ASSISTANT ENGINE"));
+        AddNavItem(5, MaterialIconKind.WrenchOutline, "Tools, MCP & Prompt");
+
+        var sidebarBorder = new Border
+        {
+            Width = 224,
+            Background = PanelBrush,
+            BorderBrush = BorderBrush,
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Child = sidebarStack
+        };
+
+        var mainSplit = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        mainSplit.Children.Add(sidebarBorder);
+        Grid.SetColumn(pageHost, 1);
+        mainSplit.Children.Add(pageHost);
+
+        SelectSection(0);
+
+        var footerGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 10 };
+        var footerLeft = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var configPathBlock = new TextBlock
+        {
+            Text = configPathVal,
+            FontSize = 10.5,
+            Foreground = MutedBrush,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        ToolTip.SetTip(configPathBlock, configPathVal);
+        footerLeft.Children.Add(configPathBlock);
+        footerLeft.Children.Add(error);
+        footerGrid.Children.Add(footerLeft);
+        Grid.SetColumn(cancelBtn, 1);
+        footerGrid.Children.Add(cancelBtn);
+        Grid.SetColumn(save, 2);
+        footerGrid.Children.Add(save);
+
+        var footer = new Border
+        {
+            Background = Brushes.White,
+            BorderBrush = BorderBrush,
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(18, 12),
+            Child = footerGrid
+        };
+
+        var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+        layout.Children.Add(mainSplit);
+        Grid.SetRow(footer, 1);
+        layout.Children.Add(footer);
+
+        window.Content = layout;
+        _ = LoadVoicesStaticAsync(baseUri, ttsVoice, voiceHint);
+        _ = RefreshAllHealthAsync();
+
+        var owner = FindActiveWindow() ?? fallbackOwner;
         if (owner != null) await window.ShowDialog(owner);
         else window.Show();
+    }
+
+    private static Window? FindActiveWindow()
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            return desktop.Windows.FirstOrDefault(w => w.IsActive) ?? desktop.MainWindow;
+        return null;
+    }
+
+    private static void StyleModeToggle(ToggleButton toggle, bool active)
+    {
+        toggle.Background = active ? HoverBrush : PageBrush;
+        toggle.BorderBrush = active ? AccentBrush : BorderBrush;
+        toggle.Foreground = active ? Accent2Brush : TextBrush;
+    }
+
+    private static readonly Regex InlineMarkdownRegex = new(
+        @"`([^`\n]+)`|\*\*([^*\n]+)\*\*|(?<!\*)\*([^*\n]+)\*(?!\*)",
+        RegexOptions.Compiled);
+
+    private static void ApplyMarkdown(SelectableTextBlock block, string markdown)
+    {
+        block.Tag = markdown;
+        var inlines = block.Inlines;
+        if (inlines == null)
+        {
+            block.Text = markdown;
+            return;
+        }
+
+        block.Text = null;
+        inlines.Clear();
+
+        var lines = markdown.Replace("\r\n", "\n").Split('\n');
+        var inFence = false;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i];
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+                continue;
+            }
+
+            if (i > 0 && inlines.Count > 0)
+                inlines.Add(new LineBreak());
+
+            if (inFence)
+            {
+                inlines.Add(new Run(line)
+                {
+                    FontFamily = new FontFamily("monospace"),
+                    FontSize = 12,
+                    Foreground = Accent2Brush
+                });
+                continue;
+            }
+
+            var headingLevel = 0;
+            if (line.StartsWith("### ", StringComparison.Ordinal)) { headingLevel = 3; line = line[4..]; }
+            else if (line.StartsWith("## ", StringComparison.Ordinal)) { headingLevel = 2; line = line[3..]; }
+            else if (line.StartsWith("# ", StringComparison.Ordinal)) { headingLevel = 1; line = line[2..]; }
+
+            if (headingLevel > 0)
+            {
+                inlines.Add(new Run(line)
+                {
+                    FontWeight = FontWeight.SemiBold,
+                    FontSize = headingLevel == 1 ? 15 : headingLevel == 2 ? 14 : 13.5
+                });
+                continue;
+            }
+
+            var pos = 0;
+            foreach (Match m in InlineMarkdownRegex.Matches(line))
+            {
+                if (m.Index > pos)
+                    inlines.Add(new Run(line[pos..m.Index]));
+
+                if (m.Groups[1].Success)
+                {
+                    inlines.Add(new Run(m.Groups[1].Value)
+                    {
+                        FontFamily = new FontFamily("monospace"),
+                        FontSize = 12,
+                        Foreground = Accent2Brush
+                    });
+                }
+                else if (m.Groups[2].Success)
+                {
+                    inlines.Add(new Run(m.Groups[2].Value) { FontWeight = FontWeight.SemiBold });
+                }
+                else if (m.Groups[3].Success)
+                {
+                    inlines.Add(new Run(m.Groups[3].Value) { FontStyle = FontStyle.Italic });
+                }
+
+                pos = m.Index + m.Length;
+            }
+
+            if (pos < line.Length)
+                inlines.Add(new Run(line[pos..]));
+        }
     }
 
     private static Control Section(string text)
@@ -2252,8 +3387,9 @@ public sealed class AssistantChatPanel : UserControl
             EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
             GradientStops = new GradientStops
             {
-                new GradientStop(Color.Parse("#1A73E8"), 0),
-                new GradientStop(Color.Parse("#0B57D0"), 1)
+                new GradientStop(Color.Parse("#1E293B"), 0),
+                new GradientStop(Color.Parse("#1E3A8A"), 0.55),
+                new GradientStop(Color.Parse("#2563EB"), 1)
             }
         };
     }
@@ -2419,13 +3555,13 @@ public sealed class AssistantChatPanel : UserControl
         Dispatcher.UIThread.Post(() => _scroll.ScrollToEnd(), DispatcherPriority.Background);
     }
 
-    private async Task LoadVoicesAsync(ComboBox box, TextBlock hint)
+    private static async Task LoadVoicesStaticAsync(Uri baseUri, ComboBox box, TextBlock hint)
     {
         var preferred = box.SelectedItem as string ?? box.Tag as string ?? "";
         hint.Text = "Loading the voices supported by the local TTS server…";
         try
         {
-            using var document = await GetJsonAsync("api/voice/voices");
+            using var document = await GetJsonStaticAsync(baseUri, "api/voice/voices");
             var root = document.RootElement;
             var live = root.TryGetProperty("live", out var liveValue) && liveValue.GetBoolean();
             var source = root.TryGetProperty("source", out var sourceValue) ? sourceValue.GetString() : null;
@@ -2457,18 +3593,22 @@ public sealed class AssistantChatPanel : UserControl
         }
     }
 
-    private async Task<JsonDocument> GetJsonAsync(string path)
+    private Task<JsonDocument> GetJsonAsync(string path) => GetJsonStaticAsync(_baseUri, path);
+
+    private Task<JsonDocument> PostJsonAsync(string path, object payload) => PostJsonStaticAsync(_baseUri, path, payload);
+
+    private static async Task<JsonDocument> GetJsonStaticAsync(Uri baseUri, string path)
     {
-        using var response = await Http.GetAsync(new Uri(_baseUri, path));
+        using var response = await Http.GetAsync(new Uri(baseUri, path));
         var body = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(body) ? response.ReasonPhrase : body);
         return JsonDocument.Parse(body);
     }
 
-    private async Task<JsonDocument> PostJsonAsync(string path, object payload)
+    private static async Task<JsonDocument> PostJsonStaticAsync(Uri baseUri, string path, object payload)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_baseUri, path))
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, path))
         {
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
         };

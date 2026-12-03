@@ -149,7 +149,8 @@ Public Class AIAssistantExtender
     Public Sub SetFlowsheet(form As IFlowsheet) Implements IExtender.SetFlowsheet
 
         Flowsheet = form
-        MaybeAutoOpen()
+        ReportExportHelper.SetActiveFlowsheet(form)
+        If form IsNot Nothing Then MaybeAutoOpen()
 
     End Sub
 
@@ -233,6 +234,7 @@ Public Class AIAssistantExtender
 
     Public Sub ReleaseResources() Implements IExtender3.ReleaseResources
 
+        ReportExportHelper.ReleaseOwnedServer()
         ReportExportHelper.StopPythonServer()
         Flowsheet = Nothing
 

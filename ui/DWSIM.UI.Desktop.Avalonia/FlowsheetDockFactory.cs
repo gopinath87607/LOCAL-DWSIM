@@ -21,6 +21,7 @@ public sealed class FlowsheetDockFactory : Factory
     // Pre-created controls injected by FlowsheetWindow
     private readonly Control _editorContent;
     private readonly Control _canvasContent;
+    private readonly Control _flow3DContent;
     private readonly Control _paletteContent;
     private readonly Control _logContent;
     private readonly Control _resultsContent;
@@ -43,14 +44,25 @@ public sealed class FlowsheetDockFactory : Factory
     public Tool? IntegratorTool { get; private set; }
     public Tool? WatchTool { get; private set; }
     public Document? CanvasDocument { get; private set; }
+    public Document? Flow3DDocument { get; private set; }
     public Document? ResultsDocument { get; private set; }
     public Document? MaterialStreamsDocument { get; private set; }
     public Document? SpreadsheetDocument { get; private set; }
     public Document? DynamicsManagerDocument { get; private set; }
 
+    private readonly Dictionary<string, ToolDock> _cachedDocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, double> _savedDockProportions = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string>? _focusSavedVisible;
+
+    public event Action? DockVisibilityChanged;
+    public bool IsFocusModeActive =>
+        !IsDockVisible("LeftDock") && !IsDockVisible("RightDock") &&
+        !IsDockVisible("AssistantDock") && !IsDockVisible("BottomDock");
+
     public FlowsheetDockFactory(
         Control editorContent,
         Control canvasContent,
+        Control flow3DContent,
         Control paletteContent,
         Control logContent,
         Control resultsContent,
@@ -62,6 +74,7 @@ public sealed class FlowsheetDockFactory : Factory
     {
         _editorContent = editorContent;
         _canvasContent = canvasContent;
+        _flow3DContent = flow3DContent;
         _paletteContent = paletteContent;
         _logContent = logContent;
         _resultsContent = resultsContent;
@@ -77,6 +90,7 @@ public sealed class FlowsheetDockFactory : Factory
         {
             ["Editor"] = editorContent,
             ["Canvas"] = canvasContent,
+            ["Flow3D"] = flow3DContent,
             ["Palette"] = paletteContent,
             ["Log"] = logContent,
             ["Results"] = resultsContent,
@@ -114,6 +128,16 @@ public sealed class FlowsheetDockFactory : Factory
             Id = "Canvas",
             Title = "Flowsheet",
             Content = _canvasContent,
+            CanClose = false,
+            CanPin = false,
+            CanFloat = false
+        };
+
+        Flow3DDocument = new Document
+        {
+            Id = "Flow3D",
+            Title = "3D Flow",
+            Content = _flow3DContent,
             CanClose = false,
             CanPin = false,
             CanFloat = false
@@ -224,11 +248,14 @@ public sealed class FlowsheetDockFactory : Factory
             CanCreateDocument = false,
             VisibleDockables = CreateList<IDockable>(
                 CanvasDocument,
+                Flow3DDocument,
                 ResultsDocument,
                 MaterialStreamsDocument,
                 SpreadsheetDocument,
                 DynamicsManagerDocument),
-            ActiveDockable = CanvasDocument
+            ActiveDockable = Environment.GetEnvironmentVariable("DWSIM_OPEN_3D_FLOW") == "1"
+                ? Flow3DDocument
+                : CanvasDocument
         };
 
         var rightDock = new ToolDock
@@ -432,6 +459,16 @@ public sealed class FlowsheetDockFactory : Factory
 
         if (dock == null)
         {
+            if (_cachedDocks.TryGetValue("AssistantDock", out var cached))
+            {
+                dock = cached;
+                if (dock.VisibleDockables?.Contains(WebTool) != true)
+                    dock.VisibleDockables?.Add(WebTool);
+                dock.ActiveDockable = WebTool;
+                SetDockVisible("AssistantDock", true);
+                return;
+            }
+
             dock = new ToolDock
             {
                 Id = "AssistantDock",
@@ -441,22 +478,181 @@ public sealed class FlowsheetDockFactory : Factory
                 VisibleDockables = CreateList<IDockable>(WebTool),
                 ActiveDockable = WebTool
             };
+            _cachedDocks["AssistantDock"] = dock;
             horizontal.VisibleDockables?.Add(new ProportionalDockSplitter());
             horizontal.VisibleDockables?.Add(dock);
+            DockVisibilityChanged?.Invoke();
         }
         else
         {
+            _cachedDocks["AssistantDock"] = dock;
             if (dock.VisibleDockables?.Contains(WebTool) != true)
                 dock.VisibleDockables?.Add(WebTool);
             dock.ActiveDockable = WebTool;
+            DockVisibilityChanged?.Invoke();
         }
     }
+
+    public bool IsDockVisible(string dockId)
+    {
+        var dock = Find(d => string.Equals(d.Id, dockId, StringComparison.OrdinalIgnoreCase))
+            .OfType<ToolDock>().FirstOrDefault();
+        return dock != null && (double.IsNaN(dock.Proportion) || dock.Proportion > 0.01);
+    }
+
+    public bool ToggleDock(string dockId) => SetDockVisible(dockId, !IsDockVisible(dockId));
+
+    public bool SetDockVisible(string dockId, bool visible)
+    {
+        var isBottom = string.Equals(dockId, "BottomDock", StringComparison.OrdinalIgnoreCase);
+        var containerId = isBottom ? "MainLayout" : "HorizontalDock";
+        var container = Find(d => string.Equals(d.Id, containerId, StringComparison.OrdinalIgnoreCase))
+            .OfType<ProportionalDock>().FirstOrDefault();
+        if (container?.VisibleDockables == null) return false;
+
+        var live = container.VisibleDockables
+            .OfType<ToolDock>()
+            .FirstOrDefault(d => string.Equals(d.Id, dockId, StringComparison.OrdinalIgnoreCase));
+
+        if (!visible)
+        {
+            if (live == null) return false;
+            _cachedDocks[dockId] = live;
+            if (!double.IsNaN(live.Proportion) && live.Proportion > 0.01)
+                _savedDockProportions[dockId] = live.Proportion;
+
+            var idx = container.VisibleDockables.IndexOf(live);
+            container.VisibleDockables.RemoveAt(idx);
+            // Also remove its paired splitter so no ghost resize bar remains
+            if (idx > 0 && container.VisibleDockables[idx - 1] is ProportionalDockSplitter)
+                container.VisibleDockables.RemoveAt(idx - 1);
+            else if (idx < container.VisibleDockables.Count && container.VisibleDockables[idx] is ProportionalDockSplitter)
+                container.VisibleDockables.RemoveAt(idx);
+
+            DockVisibilityChanged?.Invoke();
+            return true;
+        }
+        else
+        {
+            if (live != null)
+            {
+                if (!double.IsNaN(live.Proportion) && live.Proportion <= 0.01)
+                    live.Proportion = _savedDockProportions.TryGetValue(dockId, out var sp) ? sp : DefaultProportion(dockId);
+                DockVisibilityChanged?.Invoke();
+                return true;
+            }
+
+            if (!_cachedDocks.TryGetValue(dockId, out var dock))
+            {
+                if (string.Equals(dockId, "AssistantDock", StringComparison.OrdinalIgnoreCase) && WebTool != null)
+                {
+                    ShowAssistantTool();
+                    return true;
+                }
+                return false;
+            }
+            dock.Proportion = _savedDockProportions.TryGetValue(dockId, out var saved) ? saved : DefaultProportion(dockId);
+
+            if (string.Equals(dockId, "LeftDock", StringComparison.OrdinalIgnoreCase))
+            {
+                var split = new ProportionalDockSplitter { Owner = container, Factory = this };
+                dock.Owner = container;
+                dock.Factory = this;
+                container.VisibleDockables.Insert(0, split);
+                container.VisibleDockables.Insert(0, dock);
+            }
+            else if (string.Equals(dockId, "RightDock", StringComparison.OrdinalIgnoreCase))
+            {
+                var split = new ProportionalDockSplitter { Owner = container, Factory = this };
+                dock.Owner = container;
+                dock.Factory = this;
+                var asstIdx = -1;
+                for (var i = 0; i < container.VisibleDockables.Count; i++)
+                {
+                    if (string.Equals(container.VisibleDockables[i].Id, "AssistantDock", StringComparison.OrdinalIgnoreCase))
+                    {
+                        asstIdx = i;
+                        break;
+                    }
+                }
+                if (asstIdx > 0)
+                {
+                    var insertAt = container.VisibleDockables[asstIdx - 1] is ProportionalDockSplitter ? asstIdx - 1 : asstIdx;
+                    container.VisibleDockables.Insert(insertAt, dock);
+                    container.VisibleDockables.Insert(insertAt, split);
+                }
+                else
+                {
+                    container.VisibleDockables.Add(split);
+                    container.VisibleDockables.Add(dock);
+                }
+            }
+            else
+            {
+                // BottomDock or AssistantDock appends cleanly at the end
+                var split = new ProportionalDockSplitter { Owner = container, Factory = this };
+                dock.Owner = container;
+                dock.Factory = this;
+                container.VisibleDockables.Add(split);
+                container.VisibleDockables.Add(dock);
+            }
+
+            // Keep center fill dock star-sized so restoring a side/bottom panel never gets squeezed to 0px
+            var centerFillId = isBottom ? "HorizontalDock" : "DocumentDock";
+            var centerFill = container.VisibleDockables.FirstOrDefault(
+                d => string.Equals(d.Id, centerFillId, StringComparison.OrdinalIgnoreCase));
+            if (centerFill != null) centerFill.Proportion = double.NaN;
+
+            if (dock.ActiveDockable != null)
+                SetActiveDockable(dock.ActiveDockable);
+
+            DockVisibilityChanged?.Invoke();
+            return true;
+        }
+    }
+
+    public bool ToggleFocusMode()
+    {
+        var ids = new[] { "LeftDock", "RightDock", "AssistantDock", "BottomDock" };
+        if (!IsFocusModeActive)
+        {
+            _focusSavedVisible = new HashSet<string>(
+                ids.Where(IsDockVisible),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var id in ids)
+                SetDockVisible(id, false);
+            return true;
+        }
+        else
+        {
+            var restore = _focusSavedVisible is { Count: > 0 }
+                ? _focusSavedVisible
+                : new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+            foreach (var id in ids)
+            {
+                if (restore.Contains(id))
+                    SetDockVisible(id, true);
+            }
+            _focusSavedVisible = null;
+            return false;
+        }
+    }
+
+    private static double DefaultProportion(string dockId) => dockId switch
+    {
+        "LeftDock" => 0.20,
+        "RightDock" => 0.15,
+        "AssistantDock" => 0.32,
+        "BottomDock" => 0.22,
+        _ => 0.20
+    };
 
     /// <summary>Brings the watch panel forward, making sure the bottom dock is open.</summary>
     public void ShowWatch()
     {
         if (WatchTool == null) return;
 
+        SetDockVisible("BottomDock", true);
         var bottom = Find(d => d.Id == "BottomDock").OfType<ToolDock>().FirstOrDefault();
         if (bottom == null) return;
 
