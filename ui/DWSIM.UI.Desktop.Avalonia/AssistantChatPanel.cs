@@ -98,7 +98,9 @@ public sealed class AssistantChatPanel : UserControl
     private bool _keepHandsFreePreference;
     private bool _voiceProcessing;
     private bool _speaking;
+    private HandsFreeState _voiceState = HandsFreeState.Stopped;
     private Process? _speakProcess;
+    private CancellationTokenSource? _speakCancellation;
     private DateTime _handsFreeHoldUntil = DateTime.MinValue;
     private static bool _handsFreePreferred =
         Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_HANDSFREE") == "1";
@@ -788,8 +790,7 @@ public sealed class AssistantChatPanel : UserControl
         if (_handsFree)
         {
             _voiceController?.Pause();
-            if (_handsFreeStatus != null)
-                PaintPill(_handsFreeStatus, "Hands-free: thinking…", AccentBrush);
+            UpdateHandsFreeStatus();
         }
 
         var canceled = false;
@@ -886,8 +887,15 @@ public sealed class AssistantChatPanel : UserControl
 
                 if (_handsFree && _voiceController != null)
                 {
-                    _voiceController.Resume();
-                    UpdateHandsFreeStatus();
+                    // Brief room-echo drain while mic remains muted so trailing speaker reverb
+                    // never re-triggers the microphone.
+                    try { await Task.Delay(240); } catch { }
+                    if (_handsFree && _voiceController != null && !_streaming && !_speaking && !_voiceProcessing)
+                    {
+                        _voiceState = HandsFreeState.Listening;
+                        _voiceController.Resume();
+                        UpdateHandsFreeStatus();
+                    }
                 }
             }
         }
@@ -1490,30 +1498,50 @@ public sealed class AssistantChatPanel : UserControl
         await SpeakTextAsync(text, button, waitForPlayback: false);
     }
 
+    private async Task<byte[]?> SynthesizeSpeechAsync(string text, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_baseUri, "api/voice/speak"))
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { text }), Encoding.UTF8, "application/json")
+        };
+        using var response = await Http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await response.Content.ReadAsStringAsync(ct));
+
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
     private async Task<bool> SpeakTextAsync(string text, Button? button, bool waitForPlayback)
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
 
         if (button != null) button.IsEnabled = false;
+        var pausedHandsFree = false;
+        if (button != null && _handsFree && !_speaking && !_streaming && !_voiceProcessing)
+        {
+            _speaking = true;
+            pausedHandsFree = true;
+            _voiceController?.Pause();
+            UpdateHandsFreeStatus();
+        }
+
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_baseUri, "api/voice/speak"))
-            {
-                Content = new StringContent(JsonSerializer.Serialize(new { text }), Encoding.UTF8, "application/json")
-            };
-            using var response = await Http.SendAsync(request);
-            if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException(await response.Content.ReadAsStringAsync());
-
-            var audio = await response.Content.ReadAsByteArrayAsync();
-            if (waitForPlayback && !_handsFree) return false;
+            var ct = _speakCancellation?.Token ?? CancellationToken.None;
+            var audio = await SynthesizeSpeechAsync(text, ct);
+            if (audio == null || audio.Length == 0) return false;
+            if (waitForPlayback && (!_handsFree || ct.IsCancellationRequested)) return false;
 
             var path = Path.Combine(Path.GetTempPath(), "dwsim-assistant-" + Guid.NewGuid().ToString("N") + ".wav");
-            await File.WriteAllBytesAsync(path, audio);
+            await File.WriteAllBytesAsync(path, audio, ct);
 
-            if (waitForPlayback) await PlayAudioAndWaitAsync(path);
+            if (waitForPlayback || pausedHandsFree) await PlayAudioAndWaitAsync(path, ct);
             else PlayAudio(path);
             return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
         catch (Exception ex)
         {
@@ -1525,29 +1553,75 @@ public sealed class AssistantChatPanel : UserControl
         }
         finally
         {
+            if (pausedHandsFree)
+            {
+                _speaking = false;
+                if (_handsFree && _voiceController != null && !_streaming && !_voiceProcessing)
+                {
+                    try { await Task.Delay(240); } catch { }
+                    if (_handsFree && _voiceController != null && !_streaming && !_voiceProcessing)
+                    {
+                        _voiceState = HandsFreeState.Listening;
+                        _voiceController.Resume();
+                        UpdateHandsFreeStatus();
+                    }
+                }
+            }
             if (button != null) button.IsEnabled = true;
         }
     }
 
-    private async Task PlayAudioAndWaitAsync(string path)
+    private static ProcessStartInfo BuildAudioPlayerStartInfo(string path)
+    {
+        // Prefer native PipeWire pw-play on Linux for minimal latency and automatic sink routing.
+        string command;
+        string arguments;
+        if (File.Exists("/usr/bin/pw-play"))
+        {
+            command = "pw-play";
+            arguments = "\"" + path + "\"";
+        }
+        else if (File.Exists("/usr/bin/aplay"))
+        {
+            command = "aplay";
+            arguments = "-q \"" + path + "\"";
+        }
+        else
+        {
+            command = "ffplay";
+            arguments = "-nodisp -autoexit -loglevel quiet \"" + path + "\"";
+        }
+
+        return new ProcessStartInfo(command, arguments)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+    }
+
+    private async Task PlayAudioAndWaitAsync(string path, CancellationToken ct = default)
     {
         Process? process = null;
         try
         {
-            var command = File.Exists("/usr/bin/aplay") ? "aplay" : "ffplay";
-            var arguments = command == "aplay"
-                ? "\"" + path + "\""
-                : "-nodisp -autoexit -loglevel quiet \"" + path + "\"";
-            process = Process.Start(new ProcessStartInfo(command, arguments)
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            });
+            if (ct.IsCancellationRequested) return;
+            process = Process.Start(BuildAudioPlayerStartInfo(path));
             if (process == null) return;
 
+            _ = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
             _speakProcess = process;
-            await process.WaitForExitAsync();
+            using var reg = ct.Register(() =>
+            {
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+            });
+            await process.WaitForExitAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (process != null && !process.HasExited) process.Kill(entireProcessTree: true); } catch { }
         }
         finally
         {
@@ -1561,22 +1635,16 @@ public sealed class AssistantChatPanel : UserControl
     {
         try
         {
-            var command = File.Exists("/usr/bin/aplay") ? "aplay" : "ffplay";
-            var arguments = command == "aplay"
-                ? "\"" + path + "\""
-                : "-nodisp -autoexit -loglevel quiet \"" + path + "\"";
-            var process = Process.Start(new ProcessStartInfo(command, arguments)
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            });
+            var process = Process.Start(BuildAudioPlayerStartInfo(path));
             if (process != null)
             {
+                _ = process.StandardOutput.ReadToEndAsync();
+                _ = process.StandardError.ReadToEndAsync();
                 process.EnableRaisingEvents = true;
                 process.Exited += (_, _) =>
                 {
                     try { File.Delete(path); } catch { }
+                    try { process.Dispose(); } catch { }
                 };
             }
         }
@@ -1618,6 +1686,7 @@ public sealed class AssistantChatPanel : UserControl
                 return;
             }
 
+            _voiceState = HandsFreeState.Listening;
             if (_handsFreeStatus != null) _handsFreeStatus.IsVisible = true;
             _handsFreeTimer?.Start();
             UpdateHandsFreeStatus();
@@ -1634,6 +1703,7 @@ public sealed class AssistantChatPanel : UserControl
         {
             if (!_handsFree) return;
             _handsFree = false;
+            _voiceState = HandsFreeState.Stopped;
             if (!_keepHandsFreePreference) _handsFreePreferred = false;
             if (ReferenceEquals(_handsFreeOwner, this)) _handsFreeOwner = null;
             _handsFreeTimer?.Stop();
@@ -1694,9 +1764,38 @@ public sealed class AssistantChatPanel : UserControl
     private void UpdateHandsFreeStatus()
     {
         if (!_handsFree || _handsFreeStatus == null) return;
+
+        // Single source of truth for half-duplex voice status: never let the 1-second timer or
+        // background Pause() events overwrite active speaking, thinking, transcribing, or hearing.
+        if (_speaking)
+        {
+            PaintPill(_handsFreeStatus, "Hands-free: speaking…", AccentBrush);
+            return;
+        }
+        if (_streaming)
+        {
+            PaintPill(_handsFreeStatus, "Hands-free: thinking…", AccentBrush);
+            return;
+        }
+        if (_voiceProcessing)
+        {
+            PaintPill(_handsFreeStatus, "Hands-free: transcribing…", WarnBrush);
+            return;
+        }
         if (DateTime.UtcNow < _handsFreeHoldUntil) return;
 
-        PaintPill(_handsFreeStatus, "Hands-free: listening", OkBrush);
+        switch (_voiceState)
+        {
+            case HandsFreeState.Hearing:
+                PaintPill(_handsFreeStatus, "Hands-free: hearing you…", AccentBrush);
+                break;
+            case HandsFreeState.Error:
+                PaintPill(_handsFreeStatus, "Hands-free: microphone error", DangerBrush);
+                break;
+            default:
+                PaintPill(_handsFreeStatus, "Hands-free: listening", OkBrush);
+                break;
+        }
     }
 
     private void OnVoiceState(HandsFreeState state, string? message)
@@ -1704,20 +1803,22 @@ public sealed class AssistantChatPanel : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             if (!_handsFree || _handsFreeStatus == null) return;
+            _voiceState = state;
 
             switch (state)
             {
                 case HandsFreeState.Listening:
+                case HandsFreeState.Paused:
                     UpdateHandsFreeStatus();
                     break;
                 case HandsFreeState.Hearing:
-                    PaintPill(_handsFreeStatus, "Hands-free: hearing you", AccentBrush);
-                    break;
-                case HandsFreeState.Paused:
-                    PaintPill(_handsFreeStatus, "Hands-free: paused", WarnBrush);
+                    // Never speak over the user while actively listening.
+                    if (_speakProcess != null) StopSpeaking();
+                    _handsFreeHoldUntil = DateTime.MinValue;
+                    UpdateHandsFreeStatus();
                     break;
                 case HandsFreeState.Error:
-                    PaintPill(_handsFreeStatus, "Hands-free: microphone error", DangerBrush);
+                    UpdateHandsFreeStatus();
                     AddErrorMessage("Hands-free microphone: " + message);
                     if (_handsFreeToggle != null) _handsFreeToggle.IsChecked = false;
                     break;
@@ -1736,6 +1837,7 @@ public sealed class AssistantChatPanel : UserControl
             _voiceProcessing || _streaming || _speaking) return;
 
         _voiceProcessing = true;
+        var handedOffToSend = false;
         try
         {
             if (HandsFreeDebug)
@@ -1753,18 +1855,18 @@ public sealed class AssistantChatPanel : UserControl
                 }
             }
 
+            // Mute mic immediately while transcribing, thinking, and speaking back.
             _voiceController?.Pause();
-            if (_handsFreeStatus != null)
-                PaintPill(_handsFreeStatus, "Hands-free: transcribing…", WarnBrush);
+            UpdateHandsFreeStatus();
 
             var text = await TranscribeWavAsync(wav);
             if (string.IsNullOrWhiteSpace(text))
             {
                 if (HandsFreeDebug) Console.WriteLine("[hands-free] empty transcript (ignored)");
-                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(3);
-                if (_handsFreeStatus != null)
-                    PaintPill(_handsFreeStatus, "Heard nothing — try again", WarnBrush);
+                _voiceProcessing = false;
+                _voiceState = HandsFreeState.Listening;
                 _voiceController?.Resume();
+                UpdateHandsFreeStatus();
                 return;
             }
 
@@ -1777,10 +1879,10 @@ public sealed class AssistantChatPanel : UserControl
             if (!LooksLikeCommand(command))
             {
                 if (HandsFreeDebug) Console.WriteLine("[hands-free] ignored short noise utterance");
-                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(1.5);
-                if (_handsFreeStatus != null)
-                    PaintPill(_handsFreeStatus, "Hands-free: listening", OkBrush);
+                _voiceProcessing = false;
+                _voiceState = HandsFreeState.Listening;
                 _voiceController?.Resume();
+                UpdateHandsFreeStatus();
                 return;
             }
 
@@ -1788,6 +1890,8 @@ public sealed class AssistantChatPanel : UserControl
             if (HandsFreeSelfTestOnly)
             {
                 Console.WriteLine($"[hands-free] selftest command='{command}' (not sent)");
+                _voiceProcessing = false;
+                _voiceState = HandsFreeState.Listening;
                 _voiceController?.Resume();
                 UpdateHandsFreeStatus();
                 return;
@@ -1795,13 +1899,21 @@ public sealed class AssistantChatPanel : UserControl
 
             _input.Text = command;
             if (HandsFreeDebug) Console.WriteLine($"[hands-free] send='{command}'");
+            // Hand off ownership to SendAsync (mic remains paused until LLM + TTS finish).
+            _voiceProcessing = false;
+            handedOffToSend = true;
             await SendAsync();
         }
         catch (Exception ex)
         {
             AddErrorMessage("Voice input failed: " + ex.Message);
-            _voiceController?.Resume();
-            UpdateHandsFreeStatus();
+            _voiceProcessing = false;
+            if (!handedOffToSend && _handsFree && !_streaming && !_speaking)
+            {
+                _voiceState = HandsFreeState.Listening;
+                _voiceController?.Resume();
+                UpdateHandsFreeStatus();
+            }
         }
         finally
         {
@@ -1861,25 +1973,96 @@ public sealed class AssistantChatPanel : UserControl
         return clean;
     }
 
+    private static List<string> SplitIntoSpeechChunks(string text)
+    {
+        var chunks = new List<string>();
+        if (string.IsNullOrWhiteSpace(text)) return chunks;
+
+        // Split on sentence boundaries so the first sentence starts playing immediately while the
+        // next chunk synthesizes in parallel.
+        var sentences = Regex.Split(text.Trim(), @"(?<=[.!?])\s+");
+        var current = new StringBuilder();
+        var maxLen = 160; // keep first chunk short for lowest time-to-first-audio
+
+        foreach (var raw in sentences)
+        {
+            var s = raw.Trim();
+            if (s.Length == 0) continue;
+
+            if (current.Length > 0 && current.Length + 1 + s.Length > maxLen)
+            {
+                chunks.Add(current.ToString());
+                current.Clear();
+                maxLen = 240;
+            }
+
+            if (current.Length > 0) current.Append(' ');
+            current.Append(s);
+        }
+
+        if (current.Length > 0) chunks.Add(current.ToString());
+        return chunks;
+    }
+
     private async Task SpeakForHandsFreeAsync(string text)
     {
         if (!_handsFree) return;
         var spoken = CleanForSpeech(text);
         if (spoken.Length == 0) return;
 
+        var chunks = SplitIntoSpeechChunks(spoken);
+        if (chunks.Count == 0) return;
+
         _speaking = true;
+        _voiceController?.Pause();
+        _speakCancellation?.Dispose();
+        _speakCancellation = new CancellationTokenSource();
+        var ct = _speakCancellation.Token;
+
         _sendButton.IsVisible = false;
         _stopButton.IsVisible = true;
-        if (_handsFreeStatus != null)
-            PaintPill(_handsFreeStatus, "Hands-free: speaking…", OkBrush);
+        UpdateHandsFreeStatus();
 
         try
         {
-            await SpeakTextAsync(spoken, null, waitForPlayback: true);
+            // Pipeline TTS synthesis and playback: while chunk i plays, chunk i+1 synthesizes
+            // concurrently so replies begin fast and flow seamlessly without mid-reply pauses.
+            Task<byte[]?>? nextSynth = SynthesizeSpeechAsync(chunks[0], ct);
+
+            for (var i = 0; i < chunks.Count; i++)
+            {
+                if (!_handsFree || ct.IsCancellationRequested) break;
+
+                var audio = await nextSynth!;
+                nextSynth = (i + 1 < chunks.Count && !ct.IsCancellationRequested)
+                    ? SynthesizeSpeechAsync(chunks[i + 1], ct)
+                    : null;
+
+                if (audio == null || audio.Length == 0) continue;
+                if (!_handsFree || ct.IsCancellationRequested) break;
+
+                var path = Path.Combine(Path.GetTempPath(), "dwsim-assistant-" + Guid.NewGuid().ToString("N") + ".wav");
+                await File.WriteAllBytesAsync(path, audio, ct);
+                await PlayAudioAndWaitAsync(path, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped by user or hands-free toggled off.
+        }
+        catch
+        {
+            if (_handsFreeStatus != null)
+            {
+                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(3);
+                PaintPill(_handsFreeStatus, "Hands-free: speech unavailable", WarnBrush);
+            }
         }
         finally
         {
             _speaking = false;
+            _speakCancellation?.Dispose();
+            _speakCancellation = null;
             if (!_streaming)
             {
                 _sendButton.IsVisible = true;
@@ -1890,6 +2073,7 @@ public sealed class AssistantChatPanel : UserControl
 
     private void StopSpeaking()
     {
+        try { _speakCancellation?.Cancel(); } catch { }
         try
         {
             if (_speakProcess != null && !_speakProcess.HasExited)
