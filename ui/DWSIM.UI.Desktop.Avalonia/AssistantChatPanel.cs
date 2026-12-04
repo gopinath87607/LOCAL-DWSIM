@@ -99,12 +99,7 @@ public sealed class AssistantChatPanel : UserControl
     private bool _voiceProcessing;
     private bool _speaking;
     private Process? _speakProcess;
-    private DateTime _awakeUntil = DateTime.MinValue;
     private DateTime _handsFreeHoldUntil = DateTime.MinValue;
-    private string _wakeWord = "hey dwsim";
-    private Regex _wakeRegex = BuildWakeRegex("hey dwsim");
-    private static readonly Regex GreetingWake =
-        new(@"^\s*(?:hey|hi|okay|ok|hello)\b[\s,.:;!\-]*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static bool _handsFreePreferred =
         Environment.GetEnvironmentVariable("DWSIM_ASSISTANT_HANDSFREE") == "1";
     private static readonly bool HandsFreeDebug =
@@ -367,7 +362,7 @@ public sealed class AssistantChatPanel : UserControl
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12)
         };
-        ToolTip.SetTip(_handsFreeToggle, "Hands-free: say the wake word, speak, and the reply is spoken back");
+        ToolTip.SetTip(_handsFreeToggle, "Hands-free: speak directly (no wake word needed) and hear replies spoken back");
         _handsFreeToggle.Checked += (_, _) =>
         {
             StyleModeToggle(_handsFreeToggle, true);
@@ -553,7 +548,6 @@ public sealed class AssistantChatPanel : UserControl
         {
             SyncHistoryFromStore();
             if (_handsFreeToggle?.IsChecked == true && !_handsFree) SetHandsFree(true);
-            _ = LoadWakeWordAsync();
             _ = InitializeAsync();
         };
         DetachedFromVisualTree += (_, _) =>
@@ -893,7 +887,6 @@ public sealed class AssistantChatPanel : UserControl
                 if (_handsFree && _voiceController != null)
                 {
                     _voiceController.Resume();
-                    _awakeUntil = DateTime.UtcNow.AddSeconds(20);
                     UpdateHandsFreeStatus();
                 }
             }
@@ -1602,7 +1595,6 @@ public sealed class AssistantChatPanel : UserControl
             if (_handsFree) return;
             _handsFree = true;
             _handsFreePreferred = true;
-            _awakeUntil = DateTime.MinValue;
             if (_micButton != null) _micButton.IsEnabled = false;
 
             if (_voiceController == null)
@@ -1629,7 +1621,6 @@ public sealed class AssistantChatPanel : UserControl
             if (_handsFreeStatus != null) _handsFreeStatus.IsVisible = true;
             _handsFreeTimer?.Start();
             UpdateHandsFreeStatus();
-            _ = LoadWakeWordAsync();
 
             // One microphone owner only: a new panel (for example the flowsheet panel that
             // replaces the start-page panel) takes over and silences the previous listener.
@@ -1645,7 +1636,6 @@ public sealed class AssistantChatPanel : UserControl
             _handsFree = false;
             if (!_keepHandsFreePreference) _handsFreePreferred = false;
             if (ReferenceEquals(_handsFreeOwner, this)) _handsFreeOwner = null;
-            _awakeUntil = DateTime.MinValue;
             _handsFreeTimer?.Stop();
             if (_handsFreeStatus != null) _handsFreeStatus.IsVisible = false;
             if (_micButton != null) _micButton.IsEnabled = true;
@@ -1706,10 +1696,7 @@ public sealed class AssistantChatPanel : UserControl
         if (!_handsFree || _handsFreeStatus == null) return;
         if (DateTime.UtcNow < _handsFreeHoldUntil) return;
 
-        var awake = DateTime.UtcNow < _awakeUntil;
-        PaintPill(_handsFreeStatus,
-            awake ? "Hands-free: listening" : "Wake: '" + _wakeWord + "'",
-            awake ? OkBrush : WarnBrush);
+        PaintPill(_handsFreeStatus, "Hands-free: listening", OkBrush);
     }
 
     private void OnVoiceState(HandsFreeState state, string? message)
@@ -1781,63 +1768,22 @@ public sealed class AssistantChatPanel : UserControl
                 return;
             }
 
-            var now = DateTime.UtcNow;
-            var awake = now < _awakeUntil;
-            var match = _wakeRegex.Match(text);
-            var woke = match.Success;
-            var stripAt = woke ? match.Index + match.Length : 0;
-
-            if (!woke)
-            {
-                // STT often splits "Hey DWSIM" into a bare "Hey" (or hears "Hello"), with the
-                // actual request in the next utterance. Treat the greeting as the wake word.
-                var greeting = GreetingWake.Match(text);
-                if (greeting.Success)
-                {
-                    woke = true;
-                    stripAt = greeting.Length;
-                }
-            }
-
+            var command = text.Trim();
             if (HandsFreeDebug)
-                Console.WriteLine($"[hands-free] stt='{text}' awake={awake} wake={woke} strip={stripAt}");
+                Console.WriteLine($"[hands-free] stt='{command}'");
 
-            if (!awake && !woke)
+            // Ignore tiny single-word background noise/fillers so accidental coughs or clicks do not
+            // fire a prompt, while accepting natural 2+ word phrases and short commands directly.
+            if (!LooksLikeCommand(command))
             {
-                var heard = text.Length > 42 ? text[..42] + "…" : text;
-                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(4);
+                if (HandsFreeDebug) Console.WriteLine("[hands-free] ignored short noise utterance");
+                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(1.5);
                 if (_handsFreeStatus != null)
-                    PaintPill(_handsFreeStatus, "Heard \"" + heard + "\" — say 'Hey'", WarnBrush);
+                    PaintPill(_handsFreeStatus, "Hands-free: listening", OkBrush);
                 _voiceController?.Resume();
                 return;
             }
 
-            // In the follow-up window, ignore one-word acknowledgements/noise so "Yeah." or
-            // "Hello" does not become a request. Real short commands are still accepted.
-            if (awake && !woke && !LooksLikeCommand(text))
-            {
-                if (HandsFreeDebug) Console.WriteLine("[hands-free] ignored short follow-up");
-                _handsFreeHoldUntil = DateTime.UtcNow.AddSeconds(2);
-                if (_handsFreeStatus != null)
-                    PaintPill(_handsFreeStatus, "Listening…", OkBrush);
-                _voiceController?.Resume();
-                return;
-            }
-
-            var command = woke
-                ? text[stripAt..].Trim()
-                : text.Trim();
-            if (command.Length == 0)
-            {
-                // Heard only the wake word: stay awake for the next sentence.
-                _awakeUntil = now.AddSeconds(20);
-                _handsFreeHoldUntil = DateTime.MinValue;
-                _voiceController?.Resume();
-                UpdateHandsFreeStatus();
-                return;
-            }
-
-            _awakeUntil = now.AddSeconds(20);
             _handsFreeHoldUntil = DateTime.MinValue;
             if (HandsFreeSelfTestOnly)
             {
@@ -1881,69 +1827,16 @@ public sealed class AssistantChatPanel : UserControl
             : "";
     }
 
-    private static Regex BuildWakeRegex(string wakeWord)
-    {
-        var words = (wakeWord ?? "")
-            .ToLowerInvariant()
-            .Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0) words = new[] { "dwsim" };
-
-        var escaped = words.Select(Regex.Escape).ToArray();
-        var phrase = string.Join(@"[\s,.\-]*", escaped);
-        var compact = string.Concat(escaped);
-        var last = escaped[^1];
-        var spaced = string.Join(@"[\s,.\-]*", words[^1].Select(c => Regex.Escape(c.ToString())));
-
-        var alternatives = new List<string> { phrase, compact, spaced, @"\b" + last };
-        if (string.Equals(words[^1], "dwsim", StringComparison.OrdinalIgnoreCase))
-        {
-            // Parakeet reliably hears the acronym as these names; accept them as the wake word
-            // instead of making the user repeat it until it happens to spell DWSIM.
-            alternatives.AddRange(new[]
-            {
-                "davison", "davidson", "davisson", "davis", "dawson",
-                @"d[\s,.\-]*w[\s,.\-]*s[\s,.\-]*i[\s,.\-]*n"
-            });
-        }
-
-        return new Regex(
-            @"(?i)(?:(?:hey|hi|ok|okay|hello)[\s,.\-]*)?" +
-            @"(?:" + string.Join("|", alternatives) + @")\b[\s,.:;!\-]*",
-            RegexOptions.Compiled);
-    }
-
     private static bool LooksLikeCommand(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
 
         var words = Regex.Matches(text, @"[\p{L}\p{N}]+").Count;
-        if (words >= 3) return true;
+        if (words >= 2) return true;
 
         var bare = text.Trim().TrimEnd('.', '!', '?').ToLowerInvariant();
-        return bare is "stop" or "pause" or "resume" or "solve" or "yes" or "no" or "cancel" or "continue";
-    }
-
-    private async Task LoadWakeWordAsync()
-    {
-        try
-        {
-            using var document = await GetJsonAsync("api/config");
-            if (!document.RootElement.TryGetProperty("voice", out var voice)) return;
-            if (!voice.TryGetProperty("wakeWord", out var value)) return;
-
-            var word = value.GetString();
-            if (string.IsNullOrWhiteSpace(word)) return;
-            word = word.Trim();
-            if (string.Equals(word, _wakeWord, StringComparison.OrdinalIgnoreCase)) return;
-
-            _wakeWord = word;
-            _wakeRegex = BuildWakeRegex(word);
-            UpdateHandsFreeStatus();
-        }
-        catch
-        {
-            // The default phrase remains until the config is reachable.
-        }
+        return bare is "stop" or "pause" or "resume" or "solve" or "status" or "summary"
+            or "help" or "reset" or "yes" or "no" or "cancel" or "continue";
     }
 
     private static string CleanForSpeech(string text)
@@ -2075,10 +1968,8 @@ public sealed class AssistantChatPanel : UserControl
         try
         {
             var fallbackOwner = TopLevel.GetTopLevel(this) as Window;
-            await OpenSettingsDialogAsync(_baseUri, fallbackOwner, async savedWakeWord =>
+            await OpenSettingsDialogAsync(_baseUri, fallbackOwner, async _ =>
             {
-                _wakeWord = savedWakeWord;
-                _wakeRegex = BuildWakeRegex(_wakeWord);
                 UpdateHandsFreeStatus();
                 await RefreshStatusAsync();
                 await RefreshVoiceAsync();
@@ -2114,7 +2005,7 @@ public sealed class AssistantChatPanel : UserControl
         var profiles = new List<JsonObject>();
         string? active;
         bool voiceEnabledVal;
-        string sttUrlVal, ttsUrlVal, ttsVoiceVal, ttsSpeedVal, wakeWordVal, recordCommandVal;
+        string sttUrlVal, ttsUrlVal, ttsVoiceVal, ttsSpeedVal, recordCommandVal;
         bool mcpEnabledVal, bridgeEnabledVal, useToolsVal;
         string mcpCommandVal, mcpDllVal, mcpWorkingDirVal, bridgeUrlVal, maxRoundsVal, systemPromptVal, configPathVal;
         bool handEnabledVal;
@@ -2159,7 +2050,6 @@ public sealed class AssistantChatPanel : UserControl
             ttsUrlVal = voice.TryGetProperty("ttsUrl", out var tts) ? tts.GetString() ?? "" : "";
             ttsVoiceVal = voice.TryGetProperty("ttsVoice", out var tv) ? tv.GetString() ?? "af_sarah" : "af_sarah";
             ttsSpeedVal = voice.TryGetProperty("ttsSpeed", out var ts) ? ts.GetDouble().ToString("0.##") : "1";
-            wakeWordVal = voice.TryGetProperty("wakeWord", out var ww) ? ww.GetString() ?? "hey dwsim" : "hey dwsim";
             recordCommandVal = voice.TryGetProperty("recordCommand", out var rc) && !string.IsNullOrWhiteSpace(rc.GetString())
                 ? rc.GetString()!
                 : "arecord";
@@ -2414,11 +2304,6 @@ public sealed class AssistantChatPanel : UserControl
         };
 
         var ttsSpeed = new TextBox { Text = ttsSpeedVal };
-        var wakeWord = new TextBox
-        {
-            Text = wakeWordVal,
-            Watermark = "hey dwsim"
-        };
         var recordCmdBox = new TextBox
         {
             Text = recordCommandVal,
@@ -2650,7 +2535,6 @@ public sealed class AssistantChatPanel : UserControl
             {
                 SaveCurrentProfile();
                 var selectedVoice = (ttsVoice.SelectedItem as string) ?? (ttsVoice.Tag as string) ?? "af_sarah";
-                var savedWakeWord = string.IsNullOrWhiteSpace(wakeWord.Text) ? "hey dwsim" : wakeWord.Text.Trim();
                 var savedRecordCmd = string.IsNullOrWhiteSpace(recordCmdBox.Text) ? "arecord" : recordCmdBox.Text.Trim();
                 var payload = new
                 {
@@ -2674,7 +2558,7 @@ public sealed class AssistantChatPanel : UserControl
                         ttsUrl = ttsUrl.Text,
                         ttsVoice = selectedVoice,
                         ttsSpeed = double.TryParse(ttsSpeed.Text, out var speed) ? speed : 1.0,
-                        wakeWord = savedWakeWord,
+                        wakeWord = "",
                         recordCommand = savedRecordCmd
                     },
                     handControl = new
@@ -2710,7 +2594,7 @@ public sealed class AssistantChatPanel : UserControl
 
                 await PostJsonStaticAsync(baseUri, "api/config", payload);
                 window.Close();
-                if (onSaved != null) await onSaved(savedWakeWord);
+                if (onSaved != null) await onSaved("");
             }
             catch (Exception ex)
             {
@@ -3029,7 +2913,6 @@ public sealed class AssistantChatPanel : UserControl
             Field("TTS Voice", voiceRow),
             voiceHint,
             Field("TTS Speed", ttsSpeed),
-            Field("Hands-free wake word", wakeWord),
             Field("Linux microphone capture command", recordCmdBox)));
         voicePage.Children.Add(CmdHintBox("Local Parakeet STT + Kokoro TTS server command",
             "CUDA_VISIBLE_DEVICES=2 ~/voice_env/bin/python3 ~/voice_server_gpu3.py"));

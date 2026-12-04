@@ -180,6 +180,7 @@ jobs:
           - GPU-accelerated Neural Hand Control (MediaPipe Tasks GestureRecognizer, 60 Hz smooth glide, live PiP webcam HUD)
           - Local 3D Model Creator API supporting CAD / SD-Turbo + Hunyuan3D-2mini-turbo / TRELLIS
           - Dedicated sidebar AI Models & Connections Hub for TTT/LLM, STT, TTS, Hand Control, and 3D Creator
+          - Direct Hands-Free Voice Mode (speak naturally with no wake word required, with Parakeet STT + Kokoro TTS)
           - Workspace panel toggles, Focus Mode (F11), and silky smooth Avalonia theme
 
           Verify downloads with SHA256SUMS. LOCAL-DWSIM is based on DWSIM by

@@ -29,8 +29,8 @@ public sealed class VoiceSettings
     public string TtsUrl { get; set; } = "http://127.0.0.1:8000/v1/audio/speech";
     public string TtsVoice { get; set; } = "af_sarah";
     public double TtsSpeed { get; set; } = 1.0;
-    /// <summary>Hands-free wake phrase. The assistant listens continuously and only acts after this.</summary>
-    public string WakeWord { get; set; } = "hey dwsim";
+    /// <summary>Legacy optional wake phrase (unused when empty; hands-free listens directly).</summary>
+    public string WakeWord { get; set; } = "";
     /// <summary>Command used for push-to-talk capture on Linux.</summary>
     public string RecordCommand { get; set; } = "arecord";
 }
@@ -182,7 +182,7 @@ public sealed class AssistantConfig
     {
         if (Profiles == null || Profiles.Count == 0) Profiles = DefaultProfiles();
         Voice ??= new VoiceSettings();
-        if (string.IsNullOrWhiteSpace(Voice.WakeWord)) Voice.WakeWord = "hey dwsim";
+        Voice.WakeWord = "";
         Mcp ??= new McpSettings();
         Bridge ??= new BridgeSettings();
         HandControl ??= new HandControlSettings();
